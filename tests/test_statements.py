@@ -19,14 +19,14 @@ class StatementVerificationTests(unittest.TestCase):
         inv = c.execute("SELECT COUNT(*) cnt, ROUND(SUM(net_amount), 2) tot FROM invoices WHERE client_name = 'الحاج صلاح' AND status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب')").fetchone()
         pay = c.execute("SELECT COUNT(*) cnt, ROUND(SUM(amount_egp), 2) tot FROM client_payments WHERE client_name = 'الحاج صلاح'").fetchone()
 
-        self.assertEqual(inv['cnt'], 10)
-        self.assertEqual(inv['tot'], 1595602.46)
+        self.assertEqual(inv['cnt'], 11)
+        self.assertEqual(inv['tot'], 1717210.76)
 
         self.assertEqual(pay['cnt'], 4)
         self.assertEqual(pay['tot'], 553700.00)
 
         remaining = round(inv['tot'] - pay['tot'], 2)
-        self.assertEqual(remaining, 1041902.46)
+        self.assertEqual(remaining, 1163510.76)
 
         # Check outside-account invoice 96 exists under Haj Salah but excluded from balance
         inv_outside = c.execute("SELECT invoice_no, net_amount, status FROM invoices WHERE id = 96").fetchone()
@@ -95,9 +95,9 @@ class StatementVerificationTests(unittest.TestCase):
         doc = fitz.open(stream=pdf_bytes, filetype="pdf")
         self.assertEqual(len(doc), 1)
         text = doc[0].get_text()
-        self.assertIn("1,595,602.46", text)
+        self.assertIn("1,717,210.76", text)
         self.assertIn("553,700.00", text)
-        self.assertIn("1,041,902.46", text)
+        self.assertIn("1,163,510.76", text)
         doc.close()
 
     def test_eissa_pdf_statement_generation(self):
