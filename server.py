@@ -393,13 +393,23 @@ def get_dashboard_stats():
     conn = get_connection()
     c = conn.cursor()
 
-    c.execute("SELECT COUNT(*), COALESCE(SUM(net_amount), 0), COALESCE(SUM(total_pieces), 0), COALESCE(SUM(total_area), 0) FROM invoices WHERE status != 'متقفلة (أرشيف قديم)'")
+    active_filter = "(status IS NULL OR status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب'))"
+    c.execute(f"SELECT COUNT(*), COALESCE(SUM(net_amount), 0), COALESCE(SUM(total_pieces), 0), COALESCE(SUM(total_area), 0) FROM invoices WHERE {active_filter}")
     inv_count, total_sales, total_pieces, total_area = c.fetchone()
+
+    c.execute("SELECT COUNT(*), COALESCE(SUM(net_amount), 0) FROM invoices WHERE status = 'خارج الحساب'")
+    outside_count, outside_total = c.fetchone()
 
     # Total paid and receivables
     c.execute("SELECT COALESCE(SUM(amount_egp), 0) FROM client_payments")
     total_paid = c.fetchone()[0]
     total_receivables = round(total_sales - total_paid, 2)
+
+    try:
+        c.execute("SELECT COALESCE(SUM(amount), 0) FROM partner_expenses")
+        total_expenses = c.fetchone()[0]
+    except Exception:
+        total_expenses = 0.0
 
     # Count clients
     c.execute("SELECT COUNT(*) FROM clients")
@@ -415,14 +425,14 @@ def get_dashboard_stats():
     SELECT ii.material_name, SUM(ii.qty) as total_qty, ROUND(SUM(ii.area), 2) as total_m2, ROUND(SUM(ii.total), 2) as total_revenue
     FROM invoice_items ii
     JOIN invoices inv ON ii.invoice_id = inv.id
-    WHERE inv.status != 'متقفلة (أرشيف قديم)'
+    WHERE (inv.status IS NULL OR inv.status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب'))
     GROUP BY ii.material_name
     ORDER BY total_revenue DESC
     LIMIT 6
     """)
     top_materials = [dict(row) for row in c.fetchall()]
 
-    c.execute("SELECT * FROM invoices WHERE status != 'متقفلة (أرشيف قديم)' ORDER BY id DESC LIMIT 8")
+    c.execute("SELECT * FROM invoices WHERE (status IS NULL OR status != 'متقفلة (أرشيف قديم)') ORDER BY id DESC LIMIT 8")
     recent_invoices = [dict(row) for row in c.fetchall()]
 
     conn.close()
@@ -431,6 +441,9 @@ def get_dashboard_stats():
         "total_sales": round(total_sales, 2),
         "total_paid": round(total_paid, 2),
         "total_receivables": total_receivables,
+        "total_expenses": round(total_expenses, 2),
+        "outside_count": outside_count,
+        "outside_total": round(outside_total, 2),
         "total_pieces": int(total_pieces),
         "total_area": round(total_area, 2),
         "clients_count": clients_count,
@@ -1050,15 +1063,37 @@ def get_clients():
     conn = get_connection()
     c = conn.cursor()
     c.execute("""
-    SELECT 
+    SELECT
         c.*,
-        COUNT(i.id) as invoices_count,
-        COALESCE(SUM(i.net_amount), 0) as total_invoiced,
-        COALESCE(SUM(i.total_pieces), 0) as total_pieces_count
+        COALESCE(inv.invoices_count, 0) AS invoices_count,
+        ROUND(COALESCE(inv.total_invoiced, 0), 2) AS total_invoiced,
+        COALESCE(inv.total_pieces_count, 0) AS total_pieces_count,
+        ROUND(COALESCE(inv.total_area_sum, 0), 2) AS total_area_sum,
+        COALESCE(inv.outside_count, 0) AS outside_count,
+        COALESCE(pay.payments_count, 0) AS payments_count,
+        ROUND(COALESCE(pay.total_paid, 0), 2) AS total_paid,
+        ROUND(COALESCE(inv.total_invoiced, 0) - COALESCE(pay.total_paid, 0), 2) AS net_remaining
     FROM clients c
-    LEFT JOIN invoices i ON c.name = i.client_name AND (i.status IS NULL OR i.status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب'))
-    GROUP BY c.id
-    ORDER BY c.name ASC
+    LEFT JOIN (
+        SELECT
+            client_name,
+            SUM(CASE WHEN status IS NULL OR status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب') THEN 1 ELSE 0 END) AS invoices_count,
+            SUM(CASE WHEN status IS NULL OR status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب') THEN net_amount ELSE 0 END) AS total_invoiced,
+            SUM(CASE WHEN status IS NULL OR status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب') THEN total_pieces ELSE 0 END) AS total_pieces_count,
+            SUM(CASE WHEN status IS NULL OR status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب') THEN total_area ELSE 0 END) AS total_area_sum,
+            SUM(CASE WHEN status = 'خارج الحساب' THEN 1 ELSE 0 END) AS outside_count
+        FROM invoices
+        GROUP BY client_name
+    ) inv ON c.name = inv.client_name
+    LEFT JOIN (
+        SELECT
+            client_name,
+            COUNT(*) AS payments_count,
+            COALESCE(SUM(amount_egp), 0) AS total_paid
+        FROM client_payments
+        GROUP BY client_name
+    ) pay ON c.name = pay.client_name
+    ORDER BY net_remaining DESC, total_invoiced DESC, c.name ASC
     """)
     rows = [dict(r) for r in c.fetchall()]
     conn.close()
@@ -1104,8 +1139,8 @@ def get_client_statement(client_name: str):
 
     conn.close()
 
-    total_active_invoices = sum(inv["net_amount"] for inv in active_invoices)
-    total_payments = sum(p["amount_egp"] for p in payments)
+    total_active_invoices = round(sum(inv["net_amount"] for inv in active_invoices), 2)
+    total_payments = round(sum(p["amount_egp"] for p in payments), 2)
     net_remaining = round(total_active_invoices - total_payments, 2)
 
     return {
