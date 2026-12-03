@@ -67,7 +67,8 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
     net_remaining = round(total_invoices_amt - total_paid_amt, 2)
 
     today_str = datetime.now().strftime("%Y/%m/%d")
-    is_supplier = client_name.strip() == "عيسى"
+    acct_type = (cl["account_type"] if cl and "account_type" in cl.keys() and cl["account_type"] else "").strip().lower()
+    is_supplier = (acct_type == "supplier") or (not acct_type and client_name.strip() == "عيسى")
     header_role = "كشف حساب المورد" if is_supplier else "كشف حساب العميل"
     debit_label = "إجمالي التوريدات المستحقة" if is_supplier else "إجمالي الفواتير المعتمدة"
     rem_label = f"صافي المبلغ المتبقي لـ {client_name}" if is_supplier else "صافي الرصيد المتبقي المستحق"

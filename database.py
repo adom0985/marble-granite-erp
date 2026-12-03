@@ -6,7 +6,7 @@ IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ORIGINAL_DB_PATH = os.path.join(BASE_DIR, "data", "marble_erp.db")
 
-DB_VERSION = "2026_12_02_v1"
+DB_VERSION = "2026_12_03_v2"
 if IS_VERCEL:
     os.makedirs("/tmp/data", exist_ok=True)
     DB_PATH = f"/tmp/data/marble_erp_{DB_VERSION}.db"
@@ -37,10 +37,19 @@ def init_db():
         phone TEXT,
         address TEXT,
         opening_balance REAL DEFAULT 0,
+        account_type TEXT DEFAULT 'client',
         notes TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """)
+
+    # Safe non-destructive migration for account_type ('client' vs 'supplier')
+    c.execute("PRAGMA table_info(clients)")
+    client_cols = [col["name"] for col in c.fetchall()]
+    if "account_type" not in client_cols:
+        c.execute("ALTER TABLE clients ADD COLUMN account_type TEXT DEFAULT 'client'")
+        c.execute("UPDATE clients SET account_type = 'supplier' WHERE name = 'عيسى'")
+    c.execute("UPDATE clients SET account_type = 'client' WHERE account_type IS NULL OR TRIM(account_type) = ''")
     
     # Materials table
     c.execute("""

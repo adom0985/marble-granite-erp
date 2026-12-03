@@ -146,7 +146,11 @@ class ClientCreateModel(BaseModel):
     phone: Optional[str] = ""
     address: Optional[str] = ""
     opening_balance: Optional[float] = 0
+    account_type: Optional[str] = "client"
     notes: Optional[str] = ""
+
+class AccountTypeUpdateModel(BaseModel):
+    account_type: str
 
 class MaterialUpdateModel(BaseModel):
     name: str
@@ -425,10 +429,44 @@ def get_dashboard_stats():
     c.execute("SELECT COUNT(*), COALESCE(SUM(net_amount), 0) FROM invoices WHERE status = 'خارج الحساب'")
     outside_count, outside_total = c.fetchone()
 
-    # Total paid and receivables
+    # Total paid and receivables (overall + separated Clients vs Suppliers)
     c.execute("SELECT COALESCE(SUM(amount_egp), 0) FROM client_payments")
     total_paid = c.fetchone()[0]
     total_receivables = round(total_sales - total_paid, 2)
+
+    # Separated Clients (sales/receivables) vs Suppliers (purchases/payables)
+    c.execute(f"""
+        SELECT
+            COALESCE(c.account_type, CASE WHEN i.client_name = 'عيسى' THEN 'supplier' ELSE 'client' END) AS atype,
+            COUNT(i.id) AS cnt,
+            COALESCE(SUM(i.net_amount), 0) AS amt
+        FROM invoices i
+        LEFT JOIN clients c ON c.name = i.client_name
+        WHERE (i.status IS NULL OR i.status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب'))
+        GROUP BY atype
+    """)
+    inv_by_type = {r["atype"]: (int(r["cnt"] or 0), float(r["amt"] or 0)) for r in c.fetchall()}
+
+    c.execute("""
+        SELECT
+            COALESCE(c.account_type, CASE WHEN p.client_name = 'عيسى' THEN 'supplier' ELSE 'client' END) AS atype,
+            COALESCE(SUM(p.amount_egp), 0) AS paid
+        FROM client_payments p
+        LEFT JOIN clients c ON c.name = p.client_name
+        GROUP BY atype
+    """)
+    pay_by_type = {r["atype"]: float(r["paid"] or 0) for r in c.fetchall()}
+
+    c.execute("SELECT COALESCE(account_type, 'client') AS atype, COUNT(*) AS cnt FROM clients GROUP BY atype")
+    cnt_by_type = {r["atype"]: int(r["cnt"] or 0) for r in c.fetchall()}
+
+    clients_inv_count, clients_sales = inv_by_type.get("client", (0, 0.0))
+    suppliers_inv_count, suppliers_purchases = inv_by_type.get("supplier", (0, 0.0))
+    clients_paid = round(pay_by_type.get("client", 0.0), 2)
+    suppliers_paid = round(pay_by_type.get("supplier", 0.0), 2)
+    clients_receivables = round(clients_sales - clients_paid, 2)
+    suppliers_payable = round(suppliers_purchases - suppliers_paid, 2)
+    net_position = round(clients_receivables - suppliers_payable, 2)
 
     try:
         c.execute("SELECT COALESCE(SUM(amount), 0) FROM partner_expenses")
@@ -457,7 +495,13 @@ def get_dashboard_stats():
     """)
     top_materials = [dict(row) for row in c.fetchall()]
 
-    c.execute("SELECT * FROM invoices WHERE (status IS NULL OR status != 'متقفلة (أرشيف قديم)') ORDER BY id DESC LIMIT 8")
+    c.execute("""
+        SELECT i.*, COALESCE(c.account_type, CASE WHEN i.client_name = 'عيسى' THEN 'supplier' ELSE 'client' END) AS account_type
+        FROM invoices i
+        LEFT JOIN clients c ON c.name = i.client_name
+        WHERE (i.status IS NULL OR i.status != 'متقفلة (أرشيف قديم)')
+        ORDER BY i.id DESC LIMIT 8
+    """)
     recent_invoices = [dict(row) for row in c.fetchall()]
 
     conn.close()
@@ -466,6 +510,17 @@ def get_dashboard_stats():
         "total_sales": round(total_sales, 2),
         "total_paid": round(total_paid, 2),
         "total_receivables": total_receivables,
+        "clients_inv_count": clients_inv_count,
+        "clients_sales": round(clients_sales, 2),
+        "clients_paid": clients_paid,
+        "clients_receivables": clients_receivables,
+        "clients_count_only": cnt_by_type.get("client", 0),
+        "suppliers_inv_count": suppliers_inv_count,
+        "suppliers_purchases": round(suppliers_purchases, 2),
+        "suppliers_paid": suppliers_paid,
+        "suppliers_payable": suppliers_payable,
+        "suppliers_count_only": cnt_by_type.get("supplier", 0),
+        "net_position": net_position,
         "total_expenses": round(total_expenses, 2),
         "outside_count": outside_count,
         "outside_total": round(outside_total, 2),
@@ -478,19 +533,27 @@ def get_dashboard_stats():
     }
 
 @app.get("/api/invoices")
-def get_invoices(client: Optional[str] = None, search: Optional[str] = None):
+def get_invoices(client: Optional[str] = None, search: Optional[str] = None, account_type: Optional[str] = None):
     conn = get_connection()
     c = conn.cursor()
-    query = "SELECT * FROM invoices WHERE status != 'متقفلة (أرشيف قديم)'"
+    query = """
+        SELECT i.*, COALESCE(c.account_type, CASE WHEN i.client_name = 'عيسى' THEN 'supplier' ELSE 'client' END) AS account_type
+        FROM invoices i
+        LEFT JOIN clients c ON c.name = i.client_name
+        WHERE (i.status IS NULL OR i.status != 'متقفلة (أرشيف قديم)')
+    """
     params = []
     if client:
-        query += " AND client_name = ?"
+        query += " AND i.client_name = ?"
         params.append(client)
+    if account_type in ("client", "supplier"):
+        query += " AND COALESCE(c.account_type, CASE WHEN i.client_name = 'عيسى' THEN 'supplier' ELSE 'client' END) = ?"
+        params.append(account_type)
     if search:
-        query += " AND (invoice_no LIKE ? OR client_name LIKE ? OR driver_name LIKE ?)"
+        query += " AND (i.invoice_no LIKE ? OR i.client_name LIKE ? OR i.driver_name LIKE ?)"
         wild = f"%{search}%"
         params.extend([wild, wild, wild])
-    query += " ORDER BY id DESC"
+    query += " ORDER BY i.id DESC"
     c.execute(query, params)
     invoices = [dict(row) for row in c.fetchall()]
     conn.close()
@@ -817,6 +880,10 @@ def export_invoice_pdf_endpoint(invoice_id: int, download: bool = False):
         conn.close()
         raise HTTPException(status_code=404, detail="Invoice not found")
     invoice_dict = dict(inv)
+
+    c.execute("SELECT account_type FROM clients WHERE name = ?", (invoice_dict.get("client_name"),))
+    cl_row = c.fetchone()
+    invoice_dict["account_type"] = (cl_row["account_type"] if cl_row and cl_row["account_type"] else ("supplier" if invoice_dict.get("client_name") == "عيسى" else "client"))
 
     c.execute("SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY row_index ASC", (invoice_id,))
     invoice_dict["items"] = [dict(row) for row in c.fetchall()]
@@ -1180,19 +1247,82 @@ def get_clients():
 
 @app.post("/api/clients")
 def create_client(client: ClientCreateModel):
+    acct_type = "supplier" if (client.account_type or "").strip().lower() == "supplier" else "client"
+    clean_name = (client.name or "").strip()
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="يرجى إدخال اسم الحساب")
+
     conn = get_connection()
     c = conn.cursor()
     try:
         c.execute("""
-        INSERT INTO clients (name, phone, address, opening_balance, notes)
-        VALUES (?, ?, ?, ?, ?)
-        """, (client.name, client.phone, client.address, client.opening_balance, client.notes))
+        INSERT INTO clients (name, phone, address, opening_balance, account_type, notes)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """, (clean_name, client.phone, client.address, client.opening_balance, acct_type, client.notes))
         conn.commit()
     except sqlite3.IntegrityError:
         conn.close()
-        raise HTTPException(status_code=400, detail="العميل موجود بالفعل")
+        raise HTTPException(status_code=400, detail="هذا الاسم مسجل بالفعل")
     conn.close()
-    return {"status": "success", "message": "تمت إضافة العميل بنجاح"}
+
+    # Auto-create physical folder on local disk
+    if not IS_VERCEL and os.path.exists(WORK_DIR):
+        try:
+            safe_name = re.sub(r'[\\/*?:"<>|]', "", clean_name)
+            os.makedirs(os.path.join(WORK_DIR, safe_name), exist_ok=True)
+        except Exception:
+            pass
+
+    role_ar = "المورد" if acct_type == "supplier" else "العميل"
+    return {"status": "success", "account_type": acct_type, "message": f"تمت إضافة {role_ar} بنجاح"}
+
+@app.put("/api/clients/{client_name}/type")
+def update_client_account_type(client_name: str, data: AccountTypeUpdateModel):
+    acct_type = "supplier" if (data.account_type or "").strip().lower() == "supplier" else "client"
+    conn = get_connection()
+    c = conn.cursor()
+    c.execute("UPDATE clients SET account_type = ? WHERE name = ?", (acct_type, client_name))
+    if c.rowcount == 0:
+        conn.close()
+        raise HTTPException(status_code=404, detail="الحساب غير موجود")
+    conn.commit()
+    conn.close()
+    _sync_client_files_after_payment(client_name)
+    role_ar = "مورد" if acct_type == "supplier" else "عميل"
+    return {"status": "success", "account_type": acct_type, "message": f"تم تحديث تصنيف {client_name} إلى ({role_ar}) بنجاح"}
+
+@app.get("/api/clients/{client_name}/whatsapp-statement")
+def get_client_whatsapp_statement(client_name: str):
+    stmt = get_client_statement(client_name)
+    is_sup = stmt.get("account_type") == "supplier"
+    role_title = "كشف حساب المورد" if is_sup else "كشف حساب العميل"
+    inv_lbl = "إجمالي التوريدات" if is_sup else "إجمالي الفواتير المعتمدة"
+    rem_lbl = f"صافي المتبقي لـ {client_name}" if is_sup else "صافي المتبقي المستحق"
+    today_str = datetime.now().strftime("%Y/%m/%d")
+
+    lines = [
+        f"*القرش للرخام والجرانيت*",
+        f"*{role_title}: {client_name}*",
+        f"التاريخ: {today_str}",
+        "————————————",
+        f"• عدد الفواتير المعتمدة: {len(stmt['active_invoices'])}",
+        f"• {inv_lbl}: {stmt['total_active_invoices']:,.2f} ج.م",
+        f"• إجمالي المسدد (الواصل): {stmt['total_payments']:,.2f} ج.م",
+        f"• *{rem_lbl}: {stmt['net_remaining']:,.2f} ج.م*",
+    ]
+    if stmt.get("outside_account_invoices"):
+        lines.append(f"*(ملاحظة: توجد {len(stmt['outside_account_invoices'])} فاتورة منفصلة خارج الحساب غير مضافة على الرصيد)*")
+    lines.append("————————————")
+    lines.append("مع تحيات إدارة القرش للرخام والجرانيت")
+
+    msg = "\n".join(lines)
+    raw_phone = re.sub(r"\D", "", stmt.get("phone") or "")
+    if raw_phone in ("01000000001", "01000000000"):
+        raw_phone = ""
+    if raw_phone.startswith("0") and len(raw_phone) == 11:
+        raw_phone = "2" + raw_phone
+    wa_url = f"https://wa.me/{raw_phone}?text={urllib.parse.quote(msg)}" if raw_phone else f"https://wa.me/?text={urllib.parse.quote(msg)}"
+    return {"url": wa_url, "message": msg, "phone": raw_phone}
 
 @app.get("/api/clients/{client_name}/statement")
 @app.get("/clients/{client_name}/statement")
@@ -1222,8 +1352,10 @@ def get_client_statement(client_name: str):
     total_payments = round(sum(p["amount_egp"] for p in payments), 2)
     net_remaining = round(total_active_invoices - total_payments, 2)
 
+    acct_type = (cl["account_type"] if cl and "account_type" in cl.keys() and cl["account_type"] else ("supplier" if client_name == "عيسى" else "client"))
     return {
         "client_name": client_name,
+        "account_type": acct_type,
         "phone": cl["phone"] if cl else "",
         "notes": cl["notes"] if cl else "",
         "total_active_invoices": total_active_invoices,

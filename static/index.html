@@ -11,8 +11,8 @@
   <link rel="manifest" href="/static/manifest.json">
   <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/static/style.css?v=overhaul-8">
-  <link rel="stylesheet" href="/static/overhaul.css?v=overhaul-8">
+  <link rel="stylesheet" href="/static/style.css?v=overhaul-9">
+  <link rel="stylesheet" href="/static/overhaul.css?v=overhaul-9">
 </head>
 <body>
 
@@ -207,40 +207,40 @@
               </div>
             </div>
 
-            <!-- Primary KPI Cards -->
+            <!-- Primary KPI Cards (Separated Clients vs Suppliers) -->
             <div class="stats-grid">
-              <div class="stat-card tone-primary">
+              <div class="stat-card tone-danger">
                 <div class="stat-card-top">
-                  <span class="stat-label">إجمالي الفواتير النشطة</span>
-                  <div class="stat-icon"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+                  <span class="stat-label">لنا عند العملاء (متبقي مبيعات)</span>
+                  <div class="stat-icon"><i class="fa-solid fa-hand-holding-dollar"></i></div>
                 </div>
-                <div id="stat-sales" class="stat-value">0.00 ج.م</div>
+                <div id="stat-receivables" class="stat-value">0.00 ج.م</div>
                 <div class="stat-sub">
-                  <i class="fa-solid fa-receipt"></i>
-                  <span><strong id="stat-inv-count">0</strong> فاتورة معتمدة ضمن الحسابات</span>
+                  <i class="fa-solid fa-arrow-trend-up"></i>
+                  <span>مبيعات: <strong id="stat-sales">0.00</strong> • واصل: <strong id="stat-paid">0.00</strong></span>
+                </div>
+              </div>
+
+              <div class="stat-card tone-supplier">
+                <div class="stat-card-top">
+                  <span class="stat-label">علينا للموردين (متبقي توريدات)</span>
+                  <div class="stat-icon"><i class="fa-solid fa-truck-ramp-box"></i></div>
+                </div>
+                <div id="stat-suppliers-payable" class="stat-value">0.00 ج.م</div>
+                <div class="stat-sub">
+                  <i class="fa-solid fa-boxes-stacked"></i>
+                  <span>توريد: <strong id="stat-suppliers-purchases">0.00</strong> • مسدد: <strong id="stat-suppliers-paid">0.00</strong></span>
                 </div>
               </div>
 
               <div class="stat-card tone-success">
                 <div class="stat-card-top">
-                  <span class="stat-label">إجمالي المحصل (الواصل)</span>
-                  <div class="stat-icon"><i class="fa-solid fa-circle-dollar-to-slot"></i></div>
-                </div>
-                <div id="stat-paid" class="stat-value">0.00 ج.م</div>
-                <div class="stat-sub">
-                  <i class="fa-solid fa-check-double"></i>
-                  <span>مسجل ومخصوم تلقائياً من الأرصدة</span>
-                </div>
-              </div>
-
-              <div class="stat-card tone-danger">
-                <div class="stat-card-top">
-                  <span class="stat-label">صافي الأرصدة المستحقة</span>
+                  <span class="stat-label">صافي المركز المالي (لك − عليك)</span>
                   <div class="stat-icon"><i class="fa-solid fa-scale-balanced"></i></div>
                 </div>
-                <div id="stat-receivables" class="stat-value">0.00 ج.م</div>
+                <div id="stat-net-position" class="stat-value">0.00 ج.م</div>
                 <div class="stat-sub">
-                  <i class="fa-solid fa-clock"></i>
+                  <i class="fa-solid fa-circle-info"></i>
                   <span id="stat-outside-note">مطابق تماماً لكشوف الحسابات</span>
                 </div>
               </div>
@@ -253,7 +253,7 @@
                 <div id="stat-area" class="stat-value">0.00 م²</div>
                 <div class="stat-sub">
                   <i class="fa-solid fa-layer-group"></i>
-                  <span>إجمالي الطاولات/القطع: <strong id="stat-pieces">0</strong></span>
+                  <span><strong id="stat-inv-count">0</strong> فاتورة • <strong id="stat-pieces">0</strong> طاولة/قطعة</span>
                 </div>
               </div>
             </div>
@@ -278,16 +278,26 @@
               </div>
             </div>
 
-            <!-- Dynamic VIP Accounts Hub -->
+            <!-- Dynamic VIP Accounts Hub (Separated Clients & Suppliers) -->
             <div class="card-box">
               <div class="box-header">
                 <div class="box-title">
                   <i class="fa-solid fa-crown"></i>
-                  <span>الحسابات الرئيسية والعملاء المعتمدون (أرقام حية محدثة تلقائياً)</span>
+                  <span>حسابات العملاء والموردين (مفصولة ومحدثة لحظياً)</span>
                 </div>
-                <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('clients-pane')">
-                  <i class="fa-solid fa-arrow-left"></i> كل الحسابات
-                </button>
+                <div class="topbar-actions">
+                  <div id="vip-type-pills" class="pill-group">
+                    <button type="button" class="filter-pill active" data-vip-type="all" onclick="setVipTypeFilter('all')">الكل</button>
+                    <button type="button" class="filter-pill" data-vip-type="client" onclick="setVipTypeFilter('client')">العملاء (لنا)</button>
+                    <button type="button" class="filter-pill" data-vip-type="supplier" onclick="setVipTypeFilter('supplier')">الموردون (علينا)</button>
+                  </div>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="openAddClientModal()">
+                    <i class="fa-solid fa-user-plus"></i> إضافة عميل / مورد
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('clients-pane')">
+                    كل الحسابات
+                  </button>
+                </div>
               </div>
               <div class="box-body">
                 <div id="vip-accounts-grid" class="vip-grid">
@@ -380,7 +390,13 @@
                   <i class="fa-solid fa-plus"></i> إضافة سطر بند
                 </button>
                 <button type="button" class="btn btn-outline" onclick="openSmartOrderModal()">
-                  <i class="fa-solid fa-wand-magic-sparkles"></i> كتابة أمر سريع
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> أمر ذكي (صورة/نص)
+                </button>
+                <button type="button" class="btn btn-outline" onclick="toggleInvoiceBulkEditBar()" title="تعديل جماعي لاسم الخامة أو السعر في الفاتورة">
+                  <i class="fa-solid fa-sliders"></i> تعديل صنف/سعر سريع
+                </button>
+                <button type="button" id="btn-convert-current-invoice" class="btn btn-warning" onclick="openConvertCurrentInvoiceModal()" title="نسخ الفاتورة لعميل أو مورد آخر مع تغيير الأصناف والأسعار وحساب الربح">
+                  <i class="fa-solid fa-right-left"></i> تحويل (مورد ⇄ عميل)
                 </button>
               </div>
 
@@ -410,6 +426,30 @@
                   <i class="fa-solid fa-eraser"></i> جديد
                 </button>
               </div>
+            </div>
+
+            <!-- Quick Bulk Item / Price Edit Bar -->
+            <div id="invoice-bulk-edit-bar" class="bulk-edit-bar no-print">
+              <div class="bulk-edit-field">
+                <label for="bulk-match-mat">اختر الصنف المستهدف (أو الكل):</label>
+                <select id="bulk-match-mat" class="form-control">
+                  <option value="__ALL__">كل بنود الفاتورة</option>
+                </select>
+              </div>
+              <div class="bulk-edit-field">
+                <label for="bulk-new-mat">تغيير اسم الصنف إلى (اختياري):</label>
+                <input type="text" id="bulk-new-mat" class="form-control" list="materials-datalist" placeholder="مثال: سيلفيا 3 سم">
+              </div>
+              <div class="bulk-edit-field">
+                <label for="bulk-new-price">تعديل السعر إلى (ج.م) أو +/- فرق:</label>
+                <input type="text" id="bulk-new-price" class="form-control" style="direction:ltr;" placeholder="مثال: 190 أو +15">
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="applyInvoiceBulkEdit()">
+                <i class="fa-solid fa-check"></i> تطبيق على البنود
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="toggleInvoiceBulkEditBar(false)">
+                إغلاق
+              </button>
             </div>
 
             <!-- Live Summary Ribbon -->
@@ -575,6 +615,11 @@
                     <i class="fa-solid fa-magnifying-glass"></i>
                     <input type="text" id="archive-search" class="form-control" placeholder="ابحث برقم الفاتورة، العميل، السائق..." oninput="loadInvoicesArchive()">
                   </div>
+                  <select id="archive-type-filter" class="form-control" style="width: auto;" onchange="loadInvoicesArchive()">
+                    <option value="">عملاء وموردون</option>
+                    <option value="client">فواتير العملاء فقط</option>
+                    <option value="supplier">فواتير الموردين فقط</option>
+                  </select>
                   <select id="archive-status-filter" class="form-control" style="width: auto;" onchange="loadInvoicesArchive()">
                     <option value="">كل الحالات</option>
                     <option value="active">النشطة فقط (داخل الحساب)</option>
@@ -672,10 +717,20 @@
                   <button type="button" class="btn btn-success btn-sm" onclick="openAddPaymentModal()">
                     <i class="fa-solid fa-plus-circle"></i> تسجيل دفعة
                   </button>
-                  <button type="button" class="btn btn-outline btn-sm" onclick="openAddClientModal()">
-                    <i class="fa-solid fa-user-plus"></i> عميل جديد
+                  <button type="button" class="btn btn-primary btn-sm" onclick="openAddClientModal()">
+                    <i class="fa-solid fa-user-plus"></i> إضافة عميل / مورد
                   </button>
                 </div>
+              </div>
+
+              <!-- Client vs Supplier Filter Strip -->
+              <div class="filter-toolbar">
+                <div id="clients-type-pills" class="pill-group">
+                  <button type="button" class="filter-pill active" data-clients-type="all" onclick="setClientsTypeFilter('all')">الكل</button>
+                  <button type="button" class="filter-pill" data-clients-type="client" onclick="setClientsTypeFilter('client')">العملاء فقط (مبيعات — لنا عندهم)</button>
+                  <button type="button" class="filter-pill" data-clients-type="supplier" onclick="setClientsTypeFilter('supplier')">الموردون فقط (مشتريات — لهم عندنا)</button>
+                </div>
+                <span class="text-muted" style="font-size:0.8rem; font-weight:700;">يمكنك تغيير تصنيف أي حساب بين عميل ومورد في أي وقت</span>
               </div>
 
               <div class="box-body box-body-flush">
@@ -894,6 +949,9 @@
             <a id="stmt-download-special-btn" href="#" target="_blank" class="btn btn-success" style="display: none;">
               <i class="fa-solid fa-file-excel"></i> تحميل شيت إكسيل
             </a>
+            <button type="button" id="stmt-whatsapp-btn" class="btn btn-whatsapp" onclick="shareClientStatementWhatsApp()">
+              <i class="fa-brands fa-whatsapp"></i> ملخص واتساب
+            </button>
             <button type="button" class="btn btn-outline" onclick="printClientStatement()">
               <i class="fa-solid fa-print"></i> طباعة الكشف
             </button>
@@ -990,9 +1048,26 @@
           </button>
         </div>
         <div class="modal-body">
+          <label class="form-label">نوع الحساب *</label>
+          <div class="acct-type-grid">
+            <label id="acct-opt-client" class="acct-type-option selected-client" onclick="selectNewAccountType('client')">
+              <input type="radio" name="new-account-type" value="client" checked>
+              <i class="fa-solid fa-user-tie"></i>
+              <strong>عميل (مبيعات)</strong>
+              <small>نبيع له • لنا عنده فلوس</small>
+            </label>
+            <label id="acct-opt-supplier" class="acct-type-option" onclick="selectNewAccountType('supplier')">
+              <input type="radio" name="new-account-type" value="supplier">
+              <i class="fa-solid fa-truck-field"></i>
+              <strong>مورد (مشتريات)</strong>
+              <small>نشتري منه • له عندنا فلوس</small>
+            </label>
+          </div>
+          <input type="hidden" id="new-client-type" value="client">
+
           <div class="form-group">
             <label class="form-label" for="new-client-name">الاسم *</label>
-            <input type="text" id="new-client-name" class="form-control" placeholder="اسم العميل أو المورد...">
+            <input type="text" id="new-client-name" class="form-control" placeholder="مثال: الحاج محمد / ورشة النيل...">
           </div>
           <div class="form-group">
             <label class="form-label" for="new-client-phone">رقم الهاتف / واتساب</label>
@@ -1128,6 +1203,111 @@
       </div>
     </div>
 
+    <!-- ==================== MODAL 9: CONVERT / COPY INVOICE (SUPPLIER <-> CLIENT) ==================== -->
+    <div id="convert-invoice-modal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+      <div class="modal-box modal-xl">
+        <div class="modal-header">
+          <div>
+            <h3 id="conv-modal-title"><i class="fa-solid fa-right-left text-primary"></i> تحويل ونسخ فاتورة (مورد ⇄ عميل) وتعديل البنود والأسعار</h3>
+            <small id="conv-modal-subtitle" class="text-muted">انسخ نفس المقاسات لعميل أو مورد جديد وعدّل أي صنف أو سعر مع حساب صافي الفرق تلقائياً</small>
+          </div>
+          <button type="button" class="modal-close-btn" onclick="closeModals()" aria-label="إغلاق">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label class="form-label" for="conv-target-client">الحساب الجديد (العميل أو المورد المستهدف) *</label>
+              <input type="text" id="conv-target-client" class="form-control" list="clients-datalist" placeholder="مثال: الحاج صلاح أو عيسى...">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="conv-inv-no">رقم الفاتورة الجديدة *</label>
+              <input type="text" id="conv-inv-no" class="form-control" placeholder="مثال: فاتورة 3 / 12">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="conv-inv-date">تاريخ الفاتورة الجديدة</label>
+              <input type="date" id="conv-inv-date" class="form-control">
+            </div>
+          </div>
+
+          <!-- Quick Batch Material Remap & Price Rules -->
+          <div class="conv-rules-bar">
+            <div class="bulk-edit-field">
+              <label for="conv-rule-mat">اختر الصنف للتعديل الجماعي:</label>
+              <select id="conv-rule-mat" class="form-control">
+                <option value="__ALL__">كل البنود</option>
+              </select>
+            </div>
+            <div class="bulk-edit-field">
+              <label for="conv-rule-rename">تبديل اسم الصنف إلى (اختياري):</label>
+              <input type="text" id="conv-rule-rename" class="form-control" list="materials-datalist" placeholder="مثال: سيلفيا 3 سم">
+            </div>
+            <div class="bulk-edit-field">
+              <label for="conv-rule-price">السعر الجديد (أو +10 / -10):</label>
+              <input type="text" id="conv-rule-price" class="form-control" style="direction:ltr;" placeholder="مثال: 190 أو +15">
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="applyConvertBatchRule()">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> تطبيق التعديل
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="addConvertRow()">
+              <i class="fa-solid fa-plus"></i> إضافة بند
+            </button>
+          </div>
+
+          <!-- Private Profit / Margin Summary (Internal Only) -->
+          <div class="conv-profit-strip">
+            <div class="conv-profit-card">
+              <span>إجمالي الفاتورة الأصلية (<strong id="conv-src-client-lbl">—</strong>)</span>
+              <strong id="conv-orig-total">0.00 ج.م</strong>
+            </div>
+            <div class="conv-profit-card">
+              <span>إجمالي الفاتورة الجديدة</span>
+              <strong id="conv-new-total" class="text-primary">0.00 ج.م</strong>
+            </div>
+            <div id="conv-profit-box" class="conv-profit-card profit-pos">
+              <span>صافي الفرق / هامش الجرار (داخلي لك فقط)</span>
+              <strong id="conv-diff-total">0.00 ج.م</strong>
+            </div>
+          </div>
+
+          <!-- Editable Rows Table -->
+          <div class="table-responsive">
+            <table class="data-table conv-table">
+              <thead>
+                <tr>
+                  <th style="min-width:160px;">الصنف / الخامة (قابل للتعديل)</th>
+                  <th class="text-center" style="width:74px;">العدد</th>
+                  <th class="text-center" style="width:78px;">الطول</th>
+                  <th class="text-center" style="width:78px;">العرض</th>
+                  <th class="text-center" style="width:88px;">المسطح</th>
+                  <th class="text-center" style="width:86px;">سعر الأصل</th>
+                  <th class="text-center" style="width:96px;">السعر الجديد</th>
+                  <th class="text-left" style="width:105px;">الإجمالي الجديد</th>
+                  <th class="text-center" style="width:52px;">فري</th>
+                  <th class="text-center" style="width:46px;">حذف</th>
+                </tr>
+              </thead>
+              <tbody id="conv-items-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeModals()">إلغاء</button>
+          <div class="modal-footer-actions">
+            <button type="button" class="btn btn-outline" onclick="loadConvertIntoBuilder()">
+              <i class="fa-solid fa-pen-to-square"></i> فتح في الاسطنبة للتعديل الكامل
+            </button>
+            <button type="button" id="btn-conv-save-direct" class="btn btn-success" onclick="saveConvertedInvoiceDirect()">
+              <i class="fa-solid fa-floppy-disk"></i> حفظ الفاتورة الجديدة مباشرةً
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ==================== MODAL 8: MOBILE SHORT LINK ==================== -->
     <div id="mobile-link-modal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
       <div class="modal-box modal-sm">
@@ -1234,6 +1414,6 @@
   <!-- Toast Notifications Container -->
   <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=overhaul-8"></script>
+  <script src="/static/app.js?v=overhaul-9"></script>
 </body>
 </html>
