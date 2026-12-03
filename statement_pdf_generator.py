@@ -15,13 +15,14 @@ def _esc(val) -> str:
     return html.escape(str(val))
 
 
+def _fmt_date(val) -> str:
+    return str(val or "-").strip().replace("-", "/")
+
+
 def generate_client_statement_pdf(client_name: str, output_path: str = None, conn=None) -> bytes:
     """
-    Generates an executive, luxury 1-page A4 Landscape PDF statement for any client/supplier
-    directly from the live SQLite database.
-    - Matches Galal Marble & Granite Executive Slate Navy & Marble Gold identity.
-    - Guarantees exact accounting numbers (excluding 'متقفلة (أرشيف قديم)' and 'خارج الحساب').
-    - Transparently notes outside-account invoices in a separate non-counted footnote when present.
+    Generates an executive 1-page A4 Landscape PDF statement for Al-Qersh Marble & Granite
+    (القرش للرخام والجرانيت) with true Right-to-Left visual column order in PyMuPDF.
     """
     close_conn = False
     if conn is None:
@@ -71,7 +72,6 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
     debit_label = "إجمالي التوريدات المستحقة" if is_supplier else "إجمالي الفواتير المعتمدة"
     rem_label = f"صافي المبلغ المتبقي لـ {client_name}" if is_supplier else "صافي الرصيد المتبقي المستحق"
 
-    # Adaptive compact padding so even 15-20 rows fit cleanly on 1 A4 Landscape page
     inv_count = len(inv_rows)
     if inv_count > 18:
         inv_pad = "1.8px 4px"
@@ -83,10 +83,12 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
         inv_pad = "3.2px 5px"
         inv_font = "9.5px"
 
+    # Visual L -> R columns so Arabic reader reads R -> L:
+    # م (R) -> التاريخ -> رقم وبيان الفاتورة -> القطع -> المسطح -> المبلغ المستحق -> ملاحظات وبيان الصنف (L)
     inv_tr_list = []
     for idx, inv in enumerate(inv_rows, 1):
         inv_no = inv["invoice_no"] or "-"
-        inv_dt = str(inv["invoice_date"] or "-")
+        inv_dt = _fmt_date(inv["invoice_date"] or "-")
         ar = float(inv["total_area"] or 0)
         pcs = float(inv["total_pieces"] or 0)
         amt = float(inv["net_amount"] or 0)
@@ -98,23 +100,25 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
 
         inv_tr_list.append(f"""
         <tr style="background-color:{bg};">
-            <td style="width:4%; color:#64748b; font-weight:700;">{idx}</td>
-            <td style="width:11%; color:#334155; font-weight:700;">{_esc(inv_dt)}</td>
-            <td style="width:18%; font-weight:900; color:#0f2942;">{_esc(inv_no)}</td>
-            <td style="width:8%; color:#334155; font-weight:700;">{pcs_str}</td>
-            <td style="width:11%; font-weight:800; color:#1e3a5f;">{ar:,.3f}</td>
+            <td style="width:33%; text-align:left; direction:rtl; padding-right:8px; color:#475569; font-size:8.6px;">{_esc(note)}</td>
             <td style="width:15%; font-weight:900; color:#0f2942;">{amt:,.2f}</td>
-            <td style="width:33%; text-align:right; padding-right:8px; color:#475569; font-size:8.6px;">{_esc(note)}</td>
+            <td style="width:11%; font-weight:800; color:#1e3a5f;">{ar:,.3f}</td>
+            <td style="width:8%; color:#334155; font-weight:700;">{pcs_str}</td>
+            <td style="width:18%; font-weight:900; color:#0f2942; direction:rtl;">{_esc(inv_no)}</td>
+            <td style="width:11%; color:#334155; font-weight:700; direction:ltr;">{_esc(inv_dt)}</td>
+            <td style="width:4%; color:#64748b; font-weight:700;">{idx}</td>
         </tr>
         """)
 
     if not inv_tr_list:
-        inv_tr_list.append('<tr><td colspan="7" style="padding:10px; color:#64748b;">لا توجد فواتير معتمدة مسجلة</td></tr>')
+        inv_tr_list.append('<tr><td colspan="7" style="padding:10px; color:#64748b; direction:rtl;">لا توجد فواتير معتمدة مسجلة</td></tr>')
     inv_rows_html = "".join(inv_tr_list)
 
+    # Visual L -> R columns so Arabic reader reads R -> L:
+    # م (R) -> التاريخ -> المبلغ -> طريقة السداد -> ملاحظات الدفعة (L)
     pay_tr_list = []
     for idx, pay in enumerate(pay_rows, 1):
-        p_dt = str(pay["payment_date"] or "-")
+        p_dt = _fmt_date(pay["payment_date"] or "-")
         p_amt = float(pay["amount_egp"] or 0)
         p_meth = pay["payment_method"] or "نقداً"
         p_note = pay["notes"] or "واصل (دفعة مسددة)"
@@ -122,16 +126,16 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
 
         pay_tr_list.append(f"""
         <tr style="background-color:{bg};">
+            <td style="width:36%; text-align:left; direction:rtl; padding-right:7px; font-weight:700; color:#065f46; font-size:8.8px;">{_esc(p_note)}</td>
+            <td style="width:16%; font-weight:700; color:#334155; direction:rtl;">{_esc(p_meth)}</td>
+            <td style="width:24%; font-weight:900; color:#047857; direction:ltr;">{p_amt:,.2f} ج</td>
+            <td style="width:18%; font-weight:700; color:#334155; direction:ltr;">{_esc(p_dt)}</td>
             <td style="width:6%; color:#64748b; font-weight:700;">{idx}</td>
-            <td style="width:18%; font-weight:700; color:#334155;">{_esc(p_dt)}</td>
-            <td style="width:24%; font-weight:900; color:#047857;">{p_amt:,.2f} ج</td>
-            <td style="width:16%; font-weight:700; color:#334155;">{_esc(p_meth)}</td>
-            <td style="width:36%; text-align:right; padding-right:7px; font-weight:700; color:#065f46; font-size:8.8px;">{_esc(p_note)}</td>
         </tr>
         """)
 
     if not pay_tr_list:
-        pay_tr_list.append('<tr><td colspan="5" style="padding:8px; color:#64748b;">لا توجد دفعات مسجلة حتى الآن</td></tr>')
+        pay_tr_list.append('<tr><td colspan="5" style="padding:8px; color:#64748b; direction:rtl;">لا توجد دفعات مسجلة حتى الآن</td></tr>')
     pay_rows_html = "".join(pay_tr_list)
 
     outside_note_html = ""
@@ -147,7 +151,7 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
 
     html_content = f"""
     <!DOCTYPE html>
-    <html dir="rtl" lang="ar">
+    <html lang="ar">
     <head>
     <meta charset="utf-8">
     <style>
@@ -157,7 +161,6 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
             padding: 0;
             color: #0f172a;
             line-height: 1.22;
-            direction: rtl;
         }}
         table {{
             width: 100%;
@@ -177,25 +180,31 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
             font-size: 15px;
             font-weight: 900;
             color: #ffffff;
+            text-align: left;
+            direction: rtl;
         }}
         .brand-sub {{
             font-size: 9px;
             color: #e8c47a;
             font-weight: 700;
             margin-top: 2px;
+            text-align: left;
+            direction: rtl;
         }}
         .status-pill {{
             background-color: #065f46;
             color: #ecfdf5;
             border: 1px solid #34d399;
-            padding: 2px 8px;
+            padding: 2px 7px;
             font-size: 9px;
             font-weight: 900;
+            display: inline;
         }}
         .meta-pill {{
             color: #e2e8f0;
             font-size: 9.5px;
             font-weight: 700;
+            text-align: left;
         }}
         .kpi-strip {{
             margin-bottom: 7px;
@@ -225,10 +234,12 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
             font-weight: 800;
             color: #475569;
             margin-bottom: 2px;
+            direction: rtl;
         }}
         .kpi-box-val {{
             font-size: 13.5px;
             font-weight: 900;
+            direction: ltr;
         }}
         .data-table {{
             border: 1px solid #94a3b8;
@@ -239,7 +250,8 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
             border-bottom: 2px solid #c8943a;
             font-size: 10px;
             font-weight: 900;
-            text-align: right;
+            text-align: left;
+            direction: rtl;
             padding: 4px 10px;
         }}
         .sec-hdr-green {{
@@ -248,7 +260,8 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
             border-bottom: 2px solid #34d399;
             font-size: 10px;
             font-weight: 900;
-            text-align: right;
+            text-align: left;
+            direction: rtl;
             padding: 4px 10px;
         }}
         .data-table th.col-th {{
@@ -259,6 +272,7 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
             padding: 3.2px 4px;
             text-align: center;
             font-size: 9px;
+            direction: rtl;
         }}
         .data-table td {{
             border: 1px solid #cbd5e1;
@@ -294,6 +308,7 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
             font-size: 10px;
             padding: 4.5px 8px;
             text-align: center;
+            direction: rtl;
         }}
         .sum-lbl {{
             background-color: #f8fafc;
@@ -301,7 +316,8 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
             font-weight: 800;
             border-bottom: 1px solid #cbd5e1;
             padding: 4.5px 8px;
-            text-align: right;
+            text-align: left;
+            direction: rtl;
             font-size: 9.5px;
             width: 58%;
         }}
@@ -312,6 +328,7 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
             border-bottom: 1px solid #cbd5e1;
             padding: 4.5px 8px;
             text-align: center;
+            direction: ltr;
             font-size: 11px;
             width: 42%;
         }}
@@ -321,7 +338,8 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
             font-weight: 900;
             font-size: 10.5px;
             padding: 6px 8px;
-            text-align: right;
+            text-align: left;
+            direction: rtl;
             border-top: 1.5px solid #c8943a;
         }}
         .sum-final-val {{
@@ -331,6 +349,7 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
             font-size: 13px;
             padding: 6px 8px;
             text-align: center;
+            direction: ltr;
             border-top: 1.5px solid #c8943a;
         }}
         .outside-footnote {{
@@ -342,35 +361,40 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
             color: #92400e;
             font-size: 8.5px;
             font-weight: 800;
+            text-align: left;
+            direction: rtl;
         }}
     </style>
     </head>
     <body>
         <table class="brand-banner">
             <tr>
-                <td style="text-align:right; width:62%;">
-                    <div class="brand-title">{_esc(header_role)}: {_esc(client_name)}</div>
-                    <div class="brand-sub">جلال للرخام والجرانيت • بيان مالي معتمد ومحدث تلقائياً من المنظومة{phone_part}</div>
+                <td style="text-align:left; width:40%;">
+                    <div class="meta-pill">
+                        <span class="status-pill">حساب نشط</span> &nbsp;|&nbsp; المسؤول: أحمد جلال &nbsp;|&nbsp; {today_str}
+                    </div>
                 </td>
-                <td style="text-align:left; width:38%;">
-                    <div class="meta-pill">تاريخ الكشف: {today_str} &nbsp;|&nbsp; المسؤول: أحمد جلال &nbsp; <span class="status-pill">حساب نشط</span></div>
+                <td style="text-align:left; direction:rtl; width:60%;">
+                    <div class="brand-title">{_esc(header_role)}: {_esc(client_name)}</div>
+                    <div class="brand-sub">القرش للرخام والجرانيت • بيان مالي معتمد ومحدث تلقائياً من المنظومة{phone_part}</div>
                 </td>
             </tr>
         </table>
 
+        <!-- Visual L -> R so Arabic reads R -> L: الفواتير (يمين) -> الواصل (وسط) -> المتبقي (يسار) -->
         <table class="kpi-strip">
             <tr>
-                <td class="kpi-box kpi-box-debit">
-                    <div class="kpi-box-lbl">{_esc(debit_label)} ({inv_count} فواتير)</div>
-                    <div class="kpi-box-val" style="color:#0f2942;">{total_invoices_amt:,.2f} ج</div>
+                <td class="kpi-box kpi-box-rem">
+                    <div class="kpi-box-lbl">{_esc(rem_label)}</div>
+                    <div class="kpi-box-val" style="color:#b91c1c;">{net_remaining:,.2f} ج</div>
                 </td>
                 <td class="kpi-box kpi-box-credit">
                     <div class="kpi-box-lbl">إجمالي المبالغ المسددة / الواصل ({len(pay_rows)} دفعات)</div>
                     <div class="kpi-box-val" style="color:#047857;">{total_paid_amt:,.2f} ج</div>
                 </td>
-                <td class="kpi-box kpi-box-rem">
-                    <div class="kpi-box-lbl">{_esc(rem_label)}</div>
-                    <div class="kpi-box-val" style="color:#b91c1c;">{net_remaining:,.2f} ج</div>
+                <td class="kpi-box kpi-box-debit">
+                    <div class="kpi-box-lbl">{_esc(debit_label)} ({inv_count} فواتير)</div>
+                    <div class="kpi-box-val" style="color:#0f2942;">{total_invoices_amt:,.2f} ج</div>
                 </td>
             </tr>
         </table>
@@ -383,30 +407,51 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
                     </th>
                 </tr>
                 <tr>
-                    <th class="col-th">م</th>
-                    <th class="col-th">التاريخ</th>
-                    <th class="col-th">رقم وبيان الفاتورة</th>
-                    <th class="col-th">القطع</th>
-                    <th class="col-th">المسطح (م²)</th>
-                    <th class="col-th">المبلغ المستحق (ج)</th>
                     <th class="col-th">ملاحظات وبيان الصنف</th>
+                    <th class="col-th">المبلغ المستحق (ج)</th>
+                    <th class="col-th">المسطح (م²)</th>
+                    <th class="col-th">القطع</th>
+                    <th class="col-th">رقم وبيان الفاتورة</th>
+                    <th class="col-th">التاريخ</th>
+                    <th class="col-th">م</th>
                 </tr>
             </thead>
             <tbody>
                 {inv_rows_html}
                 <tr class="tot-row-navy">
-                    <td colspan="3" style="text-align:right; padding-right:8px;">إجمالي الفواتير المعتمدة</td>
-                    <td>{total_pcs:,.0f}</td>
-                    <td>{total_area:,.3f}</td>
+                    <td style="text-align:left; direction:rtl; padding-right:8px; font-size:8.8px;">إجمالي المسطح {total_area:,.3f} م² ({total_pcs:,.0f} قطعة/طاولة)</td>
                     <td style="font-size:11px;">{total_invoices_amt:,.2f}</td>
-                    <td style="text-align:right; padding-right:8px; font-size:8.8px;">إجمالي المسطح {total_area:,.3f} م² ({total_pcs:,.0f} قطعة/طاولة)</td>
+                    <td>{total_area:,.3f}</td>
+                    <td>{total_pcs:,.0f}</td>
+                    <td colspan="3" style="text-align:left; direction:rtl; padding-right:8px;">إجمالي الفواتير المعتمدة</td>
                 </tr>
             </tbody>
         </table>
 
+        <!-- Visual L -> R: Left = Summary Card (42%), Right = Payments Table (58%) -->
         <table style="width:100%; border:none; margin-top:7px;">
             <tr>
-                <td style="width:58%; vertical-align:top; padding-left:9px;">
+                <td style="width:42%; vertical-align:top; padding-right:9px;">
+                    <table class="summary-card">
+                        <tr>
+                            <th colspan="2" class="sum-hdr">خلاصة الحساب المالي المعتمد</th>
+                        </tr>
+                        <tr>
+                            <td class="sum-val">{total_invoices_amt:,.2f} ج</td>
+                            <td class="sum-lbl">{_esc(debit_label)} ({inv_count}):</td>
+                        </tr>
+                        <tr>
+                            <td class="sum-val" style="color:#047857;">{total_paid_amt:,.2f} ج</td>
+                            <td class="sum-lbl">إجمالي المبالغ المسددة (الواصل):</td>
+                        </tr>
+                        <tr>
+                            <td class="sum-final-val">{net_remaining:,.2f} ج</td>
+                            <td class="sum-final-lbl">{_esc(rem_label)}:</td>
+                        </tr>
+                    </table>
+                    {outside_note_html}
+                </td>
+                <td style="width:58%; vertical-align:top;">
                     <table class="data-table">
                         <thead>
                             <tr>
@@ -415,41 +460,21 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
                                 </th>
                             </tr>
                             <tr>
-                                <th class="col-th">م</th>
-                                <th class="col-th">التاريخ</th>
-                                <th class="col-th">المبلغ (ج)</th>
-                                <th class="col-th">طريقة السداد</th>
                                 <th class="col-th">ملاحظات الدفعة</th>
+                                <th class="col-th">طريقة السداد</th>
+                                <th class="col-th">المبلغ (ج)</th>
+                                <th class="col-th">التاريخ</th>
+                                <th class="col-th">م</th>
                             </tr>
                         </thead>
                         <tbody>
                             {pay_rows_html}
                             <tr class="tot-row-green">
-                                <td colspan="2" style="text-align:right; padding-right:8px;">إجمالي الواصل</td>
-                                <td colspan="3" style="text-align:right; padding-right:10px; font-size:11px;">{total_paid_amt:,.2f} جنيه مصري</td>
+                                <td colspan="3" style="text-align:left; direction:rtl; padding-right:10px; font-size:11px;">{total_paid_amt:,.2f} جنيه مصري</td>
+                                <td colspan="2" style="text-align:left; direction:rtl; padding-right:8px;">إجمالي الواصل</td>
                             </tr>
                         </tbody>
                     </table>
-                </td>
-                <td style="width:42%; vertical-align:top;">
-                    <table class="summary-card">
-                        <tr>
-                            <th colspan="2" class="sum-hdr">خلاصة الحساب المالي المعتمد</th>
-                        </tr>
-                        <tr>
-                            <td class="sum-lbl">{_esc(debit_label)} ({inv_count}):</td>
-                            <td class="sum-val">{total_invoices_amt:,.2f} ج</td>
-                        </tr>
-                        <tr>
-                            <td class="sum-lbl">إجمالي المبالغ المسددة (الواصل):</td>
-                            <td class="sum-val" style="color:#047857;">{total_paid_amt:,.2f} ج</td>
-                        </tr>
-                        <tr>
-                            <td class="sum-final-lbl">{_esc(rem_label)}:</td>
-                            <td class="sum-final-val">{net_remaining:,.2f} ج</td>
-                        </tr>
-                    </table>
-                    {outside_note_html}
                 </td>
             </tr>
         </table>

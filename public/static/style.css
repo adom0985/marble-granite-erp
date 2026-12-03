@@ -80,6 +80,7 @@ body {
   background-color: var(--canvas);
   color: var(--ink);
   direction: rtl;
+  text-align: right;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
@@ -90,10 +91,35 @@ button, input, select, textarea {
   font-size: inherit;
 }
 
-.num, .tabular-nums {
+/* Keep tabular digits without breaking table-cell layout */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.num, .ltr-val {
   font-variant-numeric: tabular-nums;
   direction: ltr;
+  unicode-bidi: isolate;
   display: inline-block;
+}
+
+input[type="date"],
+input[type="number"],
+input[type="tel"] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+input[type="text"],
+textarea,
+select {
+  direction: rtl;
+  text-align: right;
+}
+
+.meta-input-cell input,
+.invoice-grid-table td input {
+  text-align: center;
 }
 
 /* ==================== LOGIN OVERLAY ==================== */
