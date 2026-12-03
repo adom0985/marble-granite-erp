@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>منظومة جلال للرخام والجرانيت | نظام الإدارة والمحاسبة الشامل</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/static/style.css?v=overhaul-5">
-  <link rel="stylesheet" href="/static/overhaul.css?v=overhaul-5">
+  <link rel="stylesheet" href="/static/style.css?v=overhaul-6">
+  <link rel="stylesheet" href="/static/overhaul.css?v=overhaul-6">
 </head>
 <body>
 
@@ -137,6 +137,10 @@
           </div>
 
           <div class="topbar-actions">
+            <button type="button" id="btn-sync-disk" class="btn btn-outline btn-sm" onclick="syncAllDiskFiles()" title="مزامنة وتحديث ملفات الجهاز (I:\خالي أحمد جلال)">
+              <i class="fa-solid fa-hard-drive"></i>
+              <span class="hide-mobile">مزامنة الجهاز</span>
+            </button>
             <button type="button" class="btn btn-outline btn-sm" onclick="refreshCurrentView()" title="تحديث البيانات">
               <i class="fa-solid fa-rotate"></i>
               <span class="hide-mobile">تحديث</span>
@@ -172,7 +176,7 @@
                   <i class="fa-solid fa-star"></i> حساب الحاج صلاح
                 </button>
                 <a id="hero-hs-pdf-btn" class="btn btn-hero-light" href="/api/clients/%D8%A7%D9%84%D8%AD%D8%A7%D8%AC%20%D8%B5%D9%84%D8%A7%D8%AD/statement/pdf" target="_blank">
-                  <i class="fa-solid fa-file-pdf"></i> كشف الحاج صلاح PDF
+                  <i class="fa-solid fa-eye"></i> عرض كشف الحاج صلاح PDF
                 </a>
                 <button type="button" class="btn btn-hero-light" onclick="openAddPaymentModal()">
                   <i class="fa-solid fa-money-bill-transfer"></i> تسجيل دفعة
@@ -358,8 +362,11 @@
               </div>
 
               <div class="invoice-toolbar-group">
-                <button type="button" id="btn-export-pdf-current" class="btn btn-danger-soft" style="display: none;" onclick="exportCurrentInvoicePDF()">
-                  <i class="fa-solid fa-file-pdf"></i> تصدير PDF
+                <button type="button" id="btn-export-pdf-current" class="btn btn-danger-soft" style="display: none;" onclick="exportCurrentInvoicePDF(false)">
+                  <i class="fa-solid fa-eye"></i> عرض PDF
+                </button>
+                <button type="button" id="btn-download-pdf-current" class="btn btn-danger" style="display: none;" onclick="exportCurrentInvoicePDF(true)">
+                  <i class="fa-solid fa-download"></i> تحميل PDF
                 </button>
                 <button type="button" id="btn-export-excel-current" class="btn btn-success" style="display: none;" onclick="exportCurrentInvoiceExcel()">
                   <i class="fa-solid fa-file-excel"></i> تصدير إكسيل
@@ -855,8 +862,11 @@
 
         <div class="modal-footer no-print">
           <div class="modal-footer-actions">
+            <a id="stmt-view-pdf-btn" href="#" target="_blank" class="btn btn-primary">
+              <i class="fa-solid fa-eye"></i> عرض كشف PDF (تاب جديدة)
+            </a>
             <a id="stmt-download-pdf-btn" href="#" target="_blank" class="btn btn-danger">
-              <i class="fa-solid fa-file-pdf"></i> تحميل كشف PDF (محدث تلقائياً)
+              <i class="fa-solid fa-download"></i> تحميل PDF
             </a>
             <a id="stmt-download-special-btn" href="#" target="_blank" class="btn btn-success" style="display: none;">
               <i class="fa-solid fa-file-excel"></i> تحميل شيت إكسيل
@@ -1076,6 +1086,6 @@
   <!-- Toast Notifications Container -->
   <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=overhaul-5"></script>
+  <script src="/static/app.js?v=overhaul-6"></script>
 </body>
 </html>
