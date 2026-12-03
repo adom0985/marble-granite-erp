@@ -16,3 +16,4 @@ static/exports/*
 data/marble_erp.pre-overhaul-*.db
 
 .vercel
+data/ai_settings.json

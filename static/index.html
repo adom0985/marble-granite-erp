@@ -4,9 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>منظومة القرش للرخام والجرانيت | نظام الإدارة والمحاسبة الشامل</title>
+  <meta name="theme-color" content="#0f2942">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="القرش للرخام">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/static/style.css?v=overhaul-7">
-  <link rel="stylesheet" href="/static/overhaul.css?v=overhaul-7">
+  <link rel="stylesheet" href="/static/style.css?v=overhaul-8">
+  <link rel="stylesheet" href="/static/overhaul.css?v=overhaul-8">
 </head>
 <body>
 
@@ -100,11 +106,17 @@
         </nav>
 
         <div class="sidebar-quick-actions">
-          <button type="button" class="btn btn-gold btn-block" onclick="openQuickNewInvoice()">
+          <button type="button" class="btn btn-gold btn-block" onclick="openSmartOrderModal()">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> أمر ذكي (صورة + تعليمات)
+          </button>
+          <button type="button" class="btn btn-primary btn-block" onclick="openQuickNewInvoice()">
             <i class="fa-solid fa-plus"></i> إنشاء فاتورة جديدة
           </button>
           <button type="button" class="btn btn-success btn-block" onclick="openAddPaymentModal()">
             <i class="fa-solid fa-hand-holding-dollar"></i> تسجيل دفعة / واصل
+          </button>
+          <button type="button" class="btn btn-outline btn-block" style="background:rgba(255,255,255,0.06); color:#f6d58b; border-color:rgba(232,196,122,0.3);" onclick="openMobileLinkModal()">
+            <i class="fa-solid fa-mobile-screen-button"></i> رابط الموبايل المختصر
           </button>
         </div>
 
@@ -137,6 +149,14 @@
           </div>
 
           <div class="topbar-actions">
+            <button type="button" class="btn btn-gold btn-sm" onclick="openSmartOrderModal()" title="إنشاء فاتورة برفع صورة + تعليمات">
+              <i class="fa-solid fa-camera"></i>
+              <span class="hide-mobile">أمر ذكي بالصورة</span>
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="openMobileLinkModal()" title="الرابط المختصر للموبايل بره البيت">
+              <i class="fa-solid fa-mobile-screen-button"></i>
+              <span class="hide-mobile">رابط الموبايل</span>
+            </button>
             <button type="button" id="btn-sync-disk" class="btn btn-outline btn-sm" onclick="syncAllDiskFiles()" title="مزامنة وتحديث ملفات الجهاز (I:\خالي أحمد جلال)">
               <i class="fa-solid fa-hard-drive"></i>
               <span class="hide-mobile">مزامنة الجهاز</span>
@@ -172,7 +192,10 @@
                 <p>متابعة لحظية للفواتير، الدفعات، كشوف الحسابات PDF، ومستودع الشغل بدقة كاملة.</p>
               </div>
               <div class="hero-actions">
-                <button type="button" class="btn btn-gold" onclick="showClientStatement('الحاج صلاح')">
+                <button type="button" class="btn btn-gold" onclick="openSmartOrderModal()">
+                  <i class="fa-solid fa-camera"></i> أمر ذكي (صورة + تعليمات)
+                </button>
+                <button type="button" class="btn btn-hero-light" onclick="showClientStatement('الحاج صلاح')">
                   <i class="fa-solid fa-star"></i> حساب الحاج صلاح
                 </button>
                 <a id="hero-hs-pdf-btn" class="btn btn-hero-light" href="/api/clients/%D8%A7%D9%84%D8%AD%D8%A7%D8%AC%20%D8%B5%D9%84%D8%A7%D8%AD/statement/pdf" target="_blank">
@@ -993,26 +1016,151 @@
       </div>
     </div>
 
-    <!-- ==================== MODAL 4: SMART ORDER PARSER ==================== -->
+    <!-- ==================== MODAL 4: SMART ORDER STUDIO (IMAGE + INSTRUCTIONS) ==================== -->
     <div id="smart-order-modal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
-      <div class="modal-box">
+      <div class="modal-box modal-lg">
         <div class="modal-header">
-          <h3><i class="fa-solid fa-wand-magic-sparkles text-primary"></i> إدخال ذكي سريع لبنود الفاتورة</h3>
+          <h3><i class="fa-solid fa-wand-magic-sparkles text-primary"></i> الأمر الذكي المتطور (صورة + تعليمات + نص)</h3>
           <button type="button" class="modal-close-btn" onclick="closeModals()" aria-label="إغلاق">
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
         <div class="modal-body">
+          <!-- AI Vision Key Status Bar -->
+          <div class="ai-settings-bar">
+            <div class="ai-settings-head">
+              <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                <i class="fa-solid fa-microchip text-primary"></i>
+                <strong style="font-size:0.85rem;">محرك قراءة الصور والذكاء الاصطناعي:</strong>
+                <span id="ai-status-badge" class="badge badge-slate">جاري الفحص...</span>
+              </div>
+              <button type="button" class="btn btn-outline btn-xs" onclick="toggleAiSettingsDrawer()">
+                <i class="fa-solid fa-key"></i> إعداد مفتاح Gemini المجاني
+              </button>
+            </div>
+            <div id="ai-settings-form" class="ai-settings-form">
+              <p style="font-size:0.8rem; color:var(--ink-muted); margin-bottom:0.55rem; font-weight:700;">
+                لقراءة صور أوراق المقاسات بخط اليد أو لقطات الإكسيل بدقة 99% مع تنفيذ تعليماتك، احصل على مفتاح مجاني من
+                <a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--brand-primary); font-weight:900;">Google AI Studio (مجاناً)</a>
+                والصقه هنا مرة واحدة (يُحفظ بأمان على جهازك وفي متصفح موبايلك):
+              </p>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <input type="password" id="ai-key-input" class="form-control" style="flex:1; min-width:220px; direction:ltr;" placeholder="AIzaSy... أو sk-...">
+                <button type="button" class="btn btn-primary btn-sm" onclick="saveAiKeySettings()">
+                  <i class="fa-solid fa-floppy-disk"></i> حفظ المفتاح
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Image Upload / Camera / Ctrl+V Zone -->
+          <input type="file" id="smart-image-input" accept="image/*" style="display:none;" onchange="handleSmartImageSelect(this.files[0])">
+          <div id="smart-dropzone" class="smart-dropzone" onclick="document.getElementById('smart-image-input').click()">
+            <div class="smart-dropzone-icon"><i class="fa-solid fa-camera-retro"></i></div>
+            <h4>ارفع صورة الورقة / الفاتورة أو التقطها بكاميرا الموبايل</h4>
+            <p>يمكنك أيضاً سحب الصورة هنا أو لصقها مباشرة من واتساب بالضغط على <strong>Ctrl + V</strong></p>
+          </div>
+
+          <div id="smart-img-preview-wrap" class="smart-img-preview-wrap">
+            <img id="smart-img-preview" src="" alt="معاينة صورة الأمر">
+            <button type="button" class="btn btn-danger btn-xs smart-img-remove-btn" onclick="clearSmartImage()">
+              <i class="fa-solid fa-trash-can"></i> إزالة الصورة
+            </button>
+          </div>
+
+          <!-- Quick Arabic Instruction Chips -->
+          <div class="smart-chips">
+            <button type="button" class="smart-chip" onclick="appendSmartChip('للحاج صلاح')">+ للحاج صلاح</button>
+            <button type="button" class="smart-chip" onclick="appendSmartChip('لعيسى')">+ لعيسى</button>
+            <button type="button" class="smart-chip" onclick="appendSmartChip('لصديق جعفر')">+ لصديق جعفر</button>
+            <button type="button" class="smart-chip" onclick="appendSmartChip('السعر 165')">+ السعر 165</button>
+            <button type="button" class="smart-chip" onclick="appendSmartChip('سيلفيا 190 والصني 165')">+ سيلفيا 190 وصني 165</button>
+            <button type="button" class="smart-chip" onclick="appendSmartChip('اعمل الريشة سيلفيا')">+ اعمل الريشة سيلفيا</button>
+          </div>
+
+          <!-- Instructions / Text Input -->
           <div class="form-group">
-            <label class="form-label" for="smart-order-input">اكتب أو الصق رسالة المقاسات والكميات (كل صنف في سطر):</label>
-            <textarea id="smart-order-input" class="form-control" rows="6" placeholder="مثال:&#10;صني 3 سم 52 طاولة 2.85 × 2.00 سعر 165&#10;سيلفيا 3 سم 44 طاولة 2.95 × 1.77 سعر 190"></textarea>
+            <label class="form-label" for="smart-order-input">اكتب تعليماتك للصورة أو الصق المقاسات مباشرةً:</label>
+            <textarea id="smart-order-input" class="form-control" rows="4" placeholder="أمثلة:&#10;• اعمل الصورة دي للحاج صلاح السعر 165 صني 3 سم&#10;• نفس البيان للحاج صلاح بس اعمل الريشة سيلفيا والسيلفيا 190 والصني 165&#10;• أو اكتب المقاسات مباشرة: صني 3 سم 52 طاولة 2.85 × 2.00 سعر 165"></textarea>
+          </div>
+
+          <label class="smart-attach-toggle">
+            <input type="checkbox" id="smart-auto-attach" checked>
+            <span>حفظ الصورة المرفوعة تلقائياً كمرفق مع الفاتورة عند الحفظ</span>
+          </label>
+
+          <!-- Live Extracted Result Preview -->
+          <div id="smart-result-panel" class="smart-result-panel">
+            <div class="smart-result-header">
+              <span><i class="fa-solid fa-circle-check text-success"></i> تم التحليل بنجاح — راجع البنود قبل الإدراج</span>
+              <span id="smart-result-engine" class="badge badge-gold"></span>
+            </div>
+            <div id="smart-result-meta" class="smart-result-meta"></div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الخامة</th>
+                    <th class="text-center">العدد</th>
+                    <th class="text-center">الطول</th>
+                    <th class="text-center">العرض</th>
+                    <th class="text-center">المسطح</th>
+                    <th class="text-center">السعر</th>
+                    <th class="text-left">الإجمالي</th>
+                  </tr>
+                </thead>
+                <tbody id="smart-result-tbody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" onclick="closeModals()">إلغاء</button>
-          <button type="button" class="btn btn-primary" onclick="processSmartOrderText()">
-            <i class="fa-solid fa-bolt"></i> تفكيك وإدراج في الفاتورة فوراً
+          <div class="modal-footer-actions">
+            <button type="button" id="btn-smart-analyze" class="btn btn-primary" onclick="processSmartOrderText()">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> تحليل الصورة والتعليمات
+            </button>
+            <button type="button" id="btn-smart-apply" class="btn btn-success" style="display:none;" onclick="applySmartOrderToInvoice()">
+              <i class="fa-solid fa-check-double"></i> إدراج في الفاتورة الرسمية فوراً
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 8: MOBILE SHORT LINK ==================== -->
+    <div id="mobile-link-modal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+      <div class="modal-box modal-sm">
+        <div class="modal-header">
+          <h3><i class="fa-solid fa-mobile-screen-button text-primary"></i> رابط الموبايل السريع (بره البيت)</h3>
+          <button type="button" class="modal-close-btn" onclick="closeModals()" aria-label="إغلاق">
+            <i class="fa-solid fa-xmark"></i>
           </button>
+        </div>
+        <div class="modal-body">
+          <div class="mobile-link-box">
+            <div style="font-size:0.84rem; color:#cbd5e1; font-weight:700;">الرابط المختصر الدائم لمنظومة القرش:</div>
+            <a id="mobile-short-link-a" href="https://is.gd/alqersh" target="_blank" class="mobile-link-url">is.gd/alqersh</a>
+            <div style="font-size:0.75rem; color:#94a3b8; direction:ltr;">https://marble-granite-erp.vercel.app</div>
+            <div style="display:flex; gap:0.5rem; justify-content:center; margin-top:0.85rem; flex-wrap:wrap;">
+              <button type="button" class="btn btn-gold btn-sm" onclick="copyShortMobileLink()">
+                <i class="fa-regular fa-copy"></i> نسخ الرابط
+              </button>
+              <a href="https://wa.me/?text=%D8%B1%D8%A7%D8%A8%D8%B7%20%D9%85%D9%86%D8%B8%D9%88%D9%85%D8%A9%20%D8%A7%D9%84%D9%82%D8%B1%D8%B4%20%D9%84%D9%84%D8%B1%D8%AE%D8%A7%D9%85%20%D9%88%D8%A7%D9%84%D8%AC%D8%B1%D8%A7%D9%86%D9%8A%D8%AA%3A%20https%3A%2F%2Fis.gd%2Falqersh" target="_blank" class="btn btn-whatsapp btn-sm">
+                <i class="fa-brands fa-whatsapp"></i> إرسال لواتسابك
+              </a>
+            </div>
+          </div>
+
+          <ul class="mobile-tip-list">
+            <li><i class="fa-solid fa-star"></i><span>احفظ <strong>is.gd/alqersh</strong> في محادثة واتساب مع نفسك لفتحه في ثانية من أي مكان بره البيت.</span></li>
+            <li><i class="fa-solid fa-mobile-screen"></i><span>لتثبيته كتطبيق على الشاشة الرئيسية للفون: افتح الرابط من Chrome (أندرويد) أو Safari (آيفون) واختر <strong>«إضافة إلى الشاشة الرئيسية»</strong>.</span></li>
+            <li><i class="fa-solid fa-lock"></i><span>محمي بنفس اسم المستخدم وكلمة المرور الخاصة بالمنظومة.</span></li>
+          </ul>
+        </div>
+        <div class="modal-footer">
+          <span></span>
+          <button type="button" class="btn btn-outline" onclick="closeModals()">إغلاق</button>
         </div>
       </div>
     </div>
@@ -1086,6 +1234,6 @@
   <!-- Toast Notifications Container -->
   <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=overhaul-7"></script>
+  <script src="/static/app.js?v=overhaul-8"></script>
 </body>
 </html>

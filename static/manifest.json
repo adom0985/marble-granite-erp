@@ -1,0 +1,19 @@
+{
+  "name": "منظومة القرش للرخام والجرانيت",
+  "short_name": "القرش للرخام",
+  "description": "نظام الفواتير والحسابات وكشوف العملاء للقرش للرخام والجرانيت",
+  "start_url": "/",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#0c1426",
+  "theme_color": "#0f2942",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
