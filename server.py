@@ -307,14 +307,39 @@ def get_repository_tree():
     return {"total_files": total_files, "folders_count": len(tree), "tree": tree}
 
 @app.get("/api/repository/download")
-def download_repository_file(path: str):
+def download_repository_file(path: str, download: bool = False):
     clean_path = path.replace("/", os.sep).replace("\\", os.sep).lstrip(os.sep)
     full_path = os.path.abspath(os.path.join(WORK_DIR, clean_path))
     if not full_path.startswith(os.path.abspath(WORK_DIR)) or not os.path.exists(full_path):
         raise HTTPException(status_code=404, detail="الملف غير موجود في المستودع")
-    
+
     filename = os.path.basename(full_path)
-    return FileResponse(full_path, filename=filename)
+    ext = os.path.splitext(filename)[1].lower()
+    encoded = urllib.parse.quote(filename)
+    inline_types = {
+        ".pdf": "application/pdf",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".jfif": "image/jpeg",
+    }
+    if not download and ext in inline_types:
+        return FileResponse(
+            full_path,
+            media_type=inline_types[ext],
+            headers={
+                "Content-Disposition": f"inline; filename*=UTF-8''{encoded}",
+                "Cache-Control": "no-cache, no-store, must-revalidate"
+            }
+        )
+    return FileResponse(
+        full_path,
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{encoded}",
+            "Cache-Control": "no-cache, no-store, must-revalidate"
+        }
+    )
 
 @app.get("/api/repository/preview")
 def preview_repository_file(path: str):
@@ -594,16 +619,16 @@ def create_invoice(data: InvoiceCreateModel):
         "car_no": data.car_no,
         "loading_place": data.loading_place,
         "supervisor": data.supervisor,
+        "discount": data.discount or 0,
+        "net_amount": net_amt,
+        "notes": data.notes or "",
+        "status": "نشطة",
         "items": computed_items
     }
     saved_path = save_invoice_to_client_folder(full_inv_dict)
 
-    # AUTO-SYNC CLIENT MASTER STATEMENT EXCEL ON DISK AND BUNDLED FILES
-    try:
-        from client_statement_sync import sync_client_statement_excel
-        sync_client_statement_excel(data.client_name)
-    except Exception as e:
-        print(f"Error syncing client excel statement: {e}")
+    # AUTO-SYNC CLIENT MASTER STATEMENT EXCEL + PDF ON DISK AND BUNDLED FILES
+    _sync_client_files_after_payment(data.client_name)
 
     return {
         "status": "success", 
@@ -710,16 +735,16 @@ def update_invoice(invoice_id: int, data: InvoiceCreateModel):
         "car_no": data.car_no,
         "loading_place": data.loading_place,
         "supervisor": data.supervisor,
+        "discount": data.discount or 0,
+        "net_amount": net_amt,
+        "notes": data.notes or "",
+        "status": existing["status"] if "status" in existing.keys() else "نشطة",
         "items": computed_items
     }
     saved_path = save_invoice_to_client_folder(full_inv_dict)
 
-    # AUTO-SYNC CLIENT MASTER STATEMENT EXCEL ON DISK AND BUNDLED FILES
-    try:
-        from client_statement_sync import sync_client_statement_excel
-        sync_client_statement_excel(data.client_name)
-    except Exception as e:
-        print(f"Error syncing client excel statement: {e}")
+    # AUTO-SYNC CLIENT MASTER STATEMENT EXCEL + PDF ON DISK AND BUNDLED FILES
+    _sync_client_files_after_payment(data.client_name)
 
     return {
         "status": "success", 
@@ -745,11 +770,7 @@ def delete_invoice(invoice_id: int):
     conn.close()
 
     if client_name:
-        try:
-            from client_statement_sync import sync_client_statement_excel
-            sync_client_statement_excel(client_name)
-        except Exception as e:
-            print(f"Error syncing client excel statement on delete: {e}")
+        _sync_client_files_after_payment(client_name)
 
     return {"status": "success", "message": "تم حذف الفاتورة بنجاح"}
 
@@ -787,7 +808,7 @@ def export_invoice_excel(invoice_id: int):
 @app.get("/invoices/{invoice_id}/export-pdf")
 @app.get("/api/invoices/{invoice_id}/pdf")
 @app.get("/invoices/{invoice_id}/pdf")
-def export_invoice_pdf_endpoint(invoice_id: int):
+def export_invoice_pdf_endpoint(invoice_id: int, download: bool = False):
     conn = get_connection()
     c = conn.cursor()
     c.execute("SELECT * FROM invoices WHERE id = ?", (invoice_id,))
@@ -807,9 +828,10 @@ def export_invoice_pdf_endpoint(invoice_id: int):
     os.makedirs(EXPORTS_DIR, exist_ok=True)
     generate_invoice_pdf(invoice_dict, out_file)
 
+    disposition = "attachment" if download else "inline"
     encoded_filename = urllib.parse.quote(f"فاتورة_{clean_no}.pdf")
     headers = {
-        "Content-Disposition": f"inline; filename*=UTF-8''{encoded_filename}",
+        "Content-Disposition": f"{disposition}; filename*=UTF-8''{encoded_filename}",
         "Cache-Control": "no-cache, no-store, must-revalidate, max-age=0",
         "Pragma": "no-cache",
         "Expires": "0"
@@ -1181,36 +1203,89 @@ def download_special_file(client_name: str):
 @app.get("/api/clients/{client_name}/statement/pdf")
 @app.get("/clients/{client_name}/statement/pdf")
 @app.get("/api/special-files/{client_name}/download-pdf")
-def download_client_statement_pdf(client_name: str):
+def download_client_statement_pdf(client_name: str, download: bool = False):
     conn = get_connection()
     try:
         pdf_bytes = generate_client_statement_pdf(client_name, conn=conn)
     finally:
         conn.close()
 
+    pdf_name = "حساب عيسى.pdf" if client_name == "عيسى" else f"كشف حساب {client_name}.pdf"
+
     # In local environment, also persist directly to client's folder and bundled_files
     if not IS_VERCEL:
         try:
             local_dir = os.path.join(WORK_DIR, client_name)
             if os.path.exists(local_dir):
-                with open(os.path.join(local_dir, f"كشف حساب {client_name}.pdf"), "wb") as f:
+                with open(os.path.join(local_dir, pdf_name), "wb") as f:
                     f.write(pdf_bytes)
             bundled_c_dir = os.path.join(BASE_DIR, "bundled_files", client_name)
             if os.path.exists(bundled_c_dir):
-                with open(os.path.join(bundled_c_dir, f"كشف حساب {client_name}.pdf"), "wb") as f:
+                with open(os.path.join(bundled_c_dir, pdf_name), "wb") as f:
                     f.write(pdf_bytes)
         except Exception:
             pass
 
-    quoted_filename = urllib.parse.quote(f"كشف حساب {client_name}.pdf")
+    disposition = "attachment" if download else "inline"
+    quoted_filename = urllib.parse.quote(pdf_name)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f"attachment; filename*=UTF-8''{quoted_filename}",
+            "Content-Disposition": f"{disposition}; filename*=UTF-8''{quoted_filename}",
             "Cache-Control": "no-cache, no-store, must-revalidate"
         }
     )
+
+@app.post("/api/sync-disk")
+def sync_all_disk_files():
+    if IS_VERCEL:
+        return {"status": "skipped", "message": "المزامنة مع القرص الصلب تعمل على النسخة المحلية فقط"}
+
+    conn = get_connection()
+    c = conn.cursor()
+    client_rows = c.execute("SELECT name FROM clients ORDER BY name ASC").fetchall()
+    client_names = [r["name"] for r in client_rows]
+
+    clients_synced = 0
+    for cname in client_names:
+        _sync_client_files_after_payment(cname)
+        clients_synced += 1
+
+    # Also regenerate existing disk PDFs for active & outside-account invoices in Haj Salah & Eissa folders
+    invoices_synced = 0
+    inv_rows = c.execute("""
+        SELECT * FROM invoices
+        WHERE (status IS NULL OR status != 'متقفلة (أرشيف قديم)')
+        ORDER BY id ASC
+    """).fetchall()
+    for inv in inv_rows:
+        inv_dict = dict(inv)
+        cname = (inv_dict.get("client_name") or "").strip()
+        if not cname:
+            continue
+        safe_client = re.sub(r'[\\/*?:"<>|]', "", cname)
+        target_folder = os.path.join(WORK_DIR, safe_client)
+        if not os.path.exists(target_folder):
+            continue
+        inv_date = str(inv_dict.get("invoice_date") or "")
+        inv_no = str(inv_dict.get("invoice_no") or "")
+        clean_no = re.sub(r'[\s/\\:*?"<>|]+', '-', inv_no).strip('-')
+        target_pdf = os.path.join(target_folder, f"{inv_date} - {clean_no}.pdf")
+        if os.path.exists(target_pdf) or cname in ("الحاج صلاح", "عيسى"):
+            items = [dict(r) for r in c.execute("SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY row_index ASC", (inv_dict["id"],)).fetchall()]
+            if items:
+                inv_dict["items"] = items
+                generate_invoice_pdf(inv_dict, target_pdf)
+                invoices_synced += 1
+
+    conn.close()
+    return {
+        "status": "success",
+        "clients_synced": clients_synced,
+        "invoices_synced": invoices_synced,
+        "message": f"تمت مزامنة {clients_synced} كشف حساب و {invoices_synced} فاتورة PDF على الجهاز بنجاح"
+    }
 
 def _sync_client_files_after_payment(client_name: str):
     if not client_name:

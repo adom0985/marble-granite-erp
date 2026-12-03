@@ -54,12 +54,14 @@
 
   --transition: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
 
-  /* Invoice Sheet Traditional Colors (Softened for Screen, Crisp for Print) */
-  --sheet-gold: #f8e58c;
-  --sheet-gold-strong: #f2d65c;
-  --sheet-blue: #dbe7f8;
-  --sheet-green: #d4f0cf;
-  --sheet-red: #fde2e4;
+  /* Invoice Sheet Executive Marble Palette (Matches PDF 1:1) */
+  --sheet-navy: #0f2942;
+  --sheet-navy-mid: #163a5c;
+  --sheet-gold: #c8943a;
+  --sheet-gold-soft: #fbf3df;
+  --sheet-blue: #eef3f8;
+  --sheet-green: #ecfdf5;
+  --sheet-red: #e6eff8;
 }
 
 *, *::before, *::after {
@@ -1298,8 +1300,8 @@ button, input, select, textarea {
 
 .invoice-sheet-container {
   background: #ffffff;
-  border: 1.5px solid #334155;
-  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
   padding: 1.5rem;
   box-shadow: var(--shadow-md);
   max-width: 1320px;
@@ -1307,47 +1309,57 @@ button, input, select, textarea {
 }
 
 .sheet-header-banner {
-  background: linear-gradient(135deg, #f8e58c, #f3d661);
-  border: 1.5px solid #1e293b;
-  border-radius: 6px;
-  padding: 0.75rem 1.1rem;
+  background: linear-gradient(135deg, #0f2942 0%, #163a5c 100%);
+  border-bottom: 3.5px solid #c8943a;
+  border-radius: 10px;
+  padding: 0.95rem 1.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1.1rem;
+  color: #ffffff;
 }
 
 .sheet-header-banner h2 {
-  font-size: 1.25rem;
+  font-size: 1.22rem;
   font-weight: 900;
-  color: #0f172a;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.sheet-header-banner h2 i {
+  color: #e8c47a;
 }
 
 .sheet-header-banner span {
-  font-size: 0.85rem;
-  font-weight: 800;
-  color: #334155;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #e8c47a;
 }
 
 .invoice-top-meta-table {
   width: 100%;
   border-collapse: collapse;
   margin-bottom: 1.1rem;
-  border: 1.5px solid #1e293b;
+  border: 1px solid #cbd5e1;
 }
 
 .invoice-top-meta-table td {
-  border: 1px solid #64748b;
-  padding: 0.35rem 0.5rem;
+  border: 1px solid #cbd5e1;
+  padding: 0.38rem 0.55rem;
   vertical-align: middle;
 }
 
 .meta-label-cell {
-  background: var(--sheet-gold);
+  background: #f1f5f9;
   font-weight: 800;
   text-align: center;
-  color: #0f172a;
-  font-size: 0.84rem;
+  color: #334155;
+  font-size: 0.83rem;
   width: 11%;
   white-space: nowrap;
 }
@@ -1377,29 +1389,33 @@ button, input, select, textarea {
 .invoice-grid-table {
   width: 100%;
   border-collapse: collapse;
-  border: 1.5px solid #1e293b;
+  border: 1px solid #94a3b8;
   margin-bottom: 1rem;
   min-width: 960px;
 }
 
 .invoice-grid-table th {
-  border: 1px solid #334155;
-  padding: 0.55rem 0.35rem;
+  border: 1px solid #0f2942;
+  padding: 0.62rem 0.38rem;
   font-weight: 800;
   font-size: 0.82rem;
   text-align: center;
-  background: var(--sheet-blue);
-  color: #0f172a;
+  background: #163a5c;
+  color: #ffffff;
 }
 
-.invoice-grid-table th.hdr-yellow { background: var(--sheet-gold); }
-.invoice-grid-table th.hdr-green  { background: var(--sheet-green); }
+.invoice-grid-table th.hdr-yellow { background: #0f2942; color: #f6d58b; }
+.invoice-grid-table th.hdr-green  { background: #124844; color: #d1fae5; }
 
 .invoice-grid-table td {
-  border: 1px solid #94a3b8;
-  padding: 0.22rem;
+  border: 1px solid #cbd5e1;
+  padding: 0.24rem;
   text-align: center;
   background: #ffffff;
+}
+
+.invoice-grid-table tbody tr:nth-child(even) td {
+  background: #f8fafc;
 }
 
 .invoice-grid-table td input {
@@ -1434,23 +1450,27 @@ button, input, select, textarea {
 }
 
 .invoice-grid-table tfoot td {
-  background: var(--sheet-red);
+  background: #e6eff8;
   font-weight: 900;
   font-size: 0.94rem;
-  padding: 0.65rem 0.5rem;
-  border: 1.5px solid #1e293b;
-  color: #7f1d1d;
+  padding: 0.7rem 0.5rem;
+  border-top: 2px solid #0f2942;
+  border-bottom: 2px solid #0f2942;
+  border-left: 1px solid #94a3b8;
+  border-right: 1px solid #94a3b8;
+  color: #0f2942;
 }
 
 .sheet-notes-row {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border-strong);
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-right: 3.5px solid #c8943a;
   border-radius: var(--radius-sm);
-  padding: 0.55rem 0.9rem;
-  margin-bottom: 1.2rem;
+  padding: 0.58rem 0.95rem;
+  margin-bottom: 1.15rem;
 }
 
 .sheet-notes-row label {
@@ -1491,30 +1511,33 @@ button, input, select, textarea {
   width: 100%;
   max-width: 780px;
   border-collapse: collapse;
-  border: 1.5px solid #1e293b;
+  border: 1px solid #94a3b8;
 }
 
 .truck-table th {
-  background: var(--sheet-gold);
-  border: 1px solid #334155;
-  padding: 0.5rem 0.65rem;
+  background: #0f2942;
+  color: #ffffff;
+  border: 1px solid #0f2942;
+  border-bottom: 2px solid #c8943a;
+  padding: 0.55rem 0.65rem;
   font-size: 0.84rem;
   font-weight: 800;
   text-align: center;
 }
 
 .truck-table td {
-  border: 1px solid #64748b;
-  padding: 0.48rem 0.65rem;
+  border: 1px solid #cbd5e1;
+  padding: 0.5rem 0.65rem;
   text-align: center;
   font-weight: 700;
   font-size: 0.88rem;
 }
 
 .truck-table tfoot td {
-  background: var(--sheet-green);
+  background: #ecfdf5;
+  color: #065f46;
   font-weight: 900;
-  border-top: 1.5px solid #1e293b;
+  border-top: 2px solid #047857;
 }
 
 /* Attachments Gallery */

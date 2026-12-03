@@ -123,10 +123,37 @@ function getAuthQuery() {
   return token ? `?token=${encodeURIComponent(token)}` : "";
 }
 
-function buildDownloadUrl(path) {
+function buildDownloadUrl(path, forceDownload = false) {
+  let url = path;
+  if (forceDownload) {
+    url = url.includes("?") ? `${url}&download=1` : `${url}?download=1`;
+  }
   const q = getAuthQuery();
-  if (!q) return path;
-  return path.includes("?") ? `${path}&${q.slice(1)}` : `${path}${q}`;
+  if (!q) return url;
+  return url.includes("?") ? `${url}&${q.slice(1)}` : `${url}${q}`;
+}
+
+async function syncAllDiskFiles() {
+  const btn = document.getElementById("btn-sync-disk");
+  const prevHtml = btn ? btn.innerHTML : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span class="hide-mobile">جاري المزامنة...</span>`;
+  }
+  try {
+    const res = await fetch("/api/sync-disk", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "تعذرت المزامنة مع الجهاز");
+    showToast(data.message || "تمت مزامنة ملفات الجهاز بنجاح", "success", 4500);
+    if (currentActiveTab === "repository-pane") await loadRepository();
+  } catch (err) {
+    showToast(err.message || "حدث خطأ أثناء مزامنة الجهاز", "error");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml;
+    }
+  }
 }
 
 /* ==================== TOAST NOTIFICATIONS & CONFIRM MODAL ==================== */
@@ -431,8 +458,8 @@ function renderVipCards(clients) {
           <button type="button" class="btn btn-primary btn-xs" data-action="statement" data-client="${safeName}">
             <i class="fa-solid fa-eye"></i> كشف الحساب
           </button>
-          <a href="${pdfUrl}" target="_blank" class="btn btn-danger-soft btn-xs" title="تحميل كشف PDF محدث">
-            <i class="fa-solid fa-file-pdf"></i> PDF
+          <a href="${pdfUrl}" target="_blank" class="btn btn-danger-soft btn-xs" title="عرض كشف PDF في تاب جديدة">
+            <i class="fa-solid fa-eye"></i> عرض PDF
           </a>
           ${hasExcel ? `
             <a href="${excelUrl}" target="_blank" class="btn btn-outline btn-xs" title="تحميل شيت إكسيل">
@@ -493,7 +520,7 @@ function renderDashboardRecentInvoices(invoices) {
             <button type="button" class="btn btn-outline btn-icon" title="فتح / تعديل" onclick="viewInvoiceDetail(${inv.id})">
               <i class="fa-solid fa-pen-to-square"></i>
             </button>
-            <a href="${pdfUrl}" target="_blank" class="btn btn-danger-soft btn-icon" title="تصدير PDF">
+            <a href="${pdfUrl}" target="_blank" class="btn btn-danger-soft btn-icon" title="عرض PDF في تاب جديدة">
               <i class="fa-solid fa-file-pdf"></i>
             </a>
             <a href="${excelUrl}" target="_blank" class="btn btn-outline btn-icon" title="تصدير إكسيل">
@@ -547,6 +574,7 @@ function setInvoiceEditMode(invoiceNo, invoiceId) {
   const saveBtn = document.getElementById("btn-save-invoice");
   const toggleIds = [
     "btn-export-pdf-current",
+    "btn-download-pdf-current",
     "btn-export-excel-current",
     "btn-send-whatsapp",
     "btn-attach-photos"
@@ -956,12 +984,12 @@ function renderInvoiceAttachments(attachments) {
   `).join("");
 }
 
-function exportCurrentInvoicePDF() {
+function exportCurrentInvoicePDF(forceDownload = false) {
   if (!currentViewingInvoiceId) {
-    showToast("يرجى حفظ الفاتورة أولاً قبل تصدير ملف PDF", "warning");
+    showToast("يرجى حفظ الفاتورة أولاً قبل عرض أو تحميل ملف PDF", "warning");
     return;
   }
-  window.open(buildDownloadUrl(`/api/invoices/${currentViewingInvoiceId}/export-pdf`), "_blank");
+  window.open(buildDownloadUrl(`/api/invoices/${currentViewingInvoiceId}/export-pdf`, forceDownload), "_blank");
 }
 
 function exportCurrentInvoiceExcel() {
@@ -1161,7 +1189,8 @@ async function loadInvoicesArchive() {
         ? `<span class="badge badge-warning">خارج الحساب</span>`
         : `<span class="badge badge-success">معتمدة</span>`;
       const driverInfo = [inv.driver_name, inv.loading_place].filter(Boolean).join(" • ") || "—";
-      const pdfUrl = buildDownloadUrl(`/api/invoices/${inv.id}/export-pdf`);
+      const pdfViewUrl = buildDownloadUrl(`/api/invoices/${inv.id}/export-pdf`, false);
+      const pdfDlUrl = buildDownloadUrl(`/api/invoices/${inv.id}/export-pdf`, true);
       const excelUrl = buildDownloadUrl(`/api/invoices/${inv.id}/export-excel`);
 
       return `
@@ -1183,8 +1212,11 @@ async function loadInvoicesArchive() {
               <button type="button" class="btn btn-outline btn-icon" title="فتح وتعديل" onclick="viewInvoiceDetail(${inv.id})">
                 <i class="fa-solid fa-pen-to-square"></i>
               </button>
-              <a href="${pdfUrl}" target="_blank" class="btn btn-danger-soft btn-icon" title="تحميل PDF">
+              <a href="${pdfViewUrl}" target="_blank" class="btn btn-danger-soft btn-icon" title="عرض PDF في تاب جديدة">
                 <i class="fa-solid fa-file-pdf"></i>
+              </a>
+              <a href="${pdfDlUrl}" target="_blank" class="btn btn-outline btn-icon" title="تحميل PDF على الجهاز">
+                <i class="fa-solid fa-download"></i>
               </a>
               <a href="${excelUrl}" target="_blank" class="btn btn-outline btn-icon" title="تحميل إكسيل">
                 <i class="fa-solid fa-file-excel text-success"></i>
@@ -1321,8 +1353,8 @@ function renderClientsTable(list) {
             <button type="button" class="btn btn-primary btn-xs" data-c-action="statement" data-client="${safeName}">
               <i class="fa-solid fa-eye"></i> كشف الحساب
             </button>
-            <a href="${pdfUrl}" target="_blank" class="btn btn-danger-soft btn-xs" title="تحميل كشف PDF">
-              <i class="fa-solid fa-file-pdf"></i> PDF
+            <a href="${pdfUrl}" target="_blank" class="btn btn-danger-soft btn-xs" title="عرض كشف PDF في تاب جديدة">
+              <i class="fa-solid fa-eye"></i> عرض PDF
             </a>
             <button type="button" class="btn btn-success btn-xs" data-c-action="payment" data-client="${safeName}" title="تسجيل دفعة">
               <i class="fa-solid fa-plus"></i> دفعة
@@ -1440,8 +1472,10 @@ async function showClientStatement(clientName) {
     setEl("stmt-balance", `${fmtMoney(stmt.net_remaining)} ج.م`);
 
     const encoded = encodeURIComponent(clientName);
+    const viewPdfBtn = document.getElementById("stmt-view-pdf-btn");
+    if (viewPdfBtn) viewPdfBtn.href = buildDownloadUrl(`/api/clients/${encoded}/statement/pdf`, false);
     const pdfBtn = document.getElementById("stmt-download-pdf-btn");
-    if (pdfBtn) pdfBtn.href = buildDownloadUrl(`/api/clients/${encoded}/statement/pdf`);
+    if (pdfBtn) pdfBtn.href = buildDownloadUrl(`/api/clients/${encoded}/statement/pdf`, true);
 
     const excelBtn = document.getElementById("stmt-download-special-btn");
     if (excelBtn) {
@@ -1532,7 +1566,7 @@ function renderStatementLedgerRows(stmt) {
           <button type="button" class="btn btn-outline btn-icon" title="فتح الفاتورة" onclick="viewInvoiceDetail(${ev.id})">
             <i class="fa-solid fa-eye"></i>
           </button>
-          <a href="${buildDownloadUrl(`/api/invoices/${ev.id}/export-pdf`)}" target="_blank" class="btn btn-danger-soft btn-icon" title="تحميل PDF">
+          <a href="${buildDownloadUrl(`/api/invoices/${ev.id}/export-pdf`, false)}" target="_blank" class="btn btn-danger-soft btn-icon" title="عرض PDF في تاب جديدة">
             <i class="fa-solid fa-file-pdf"></i>
           </a>
         </div>
@@ -1589,8 +1623,8 @@ function renderOutsideAccountInvoices(outsideList) {
           <button type="button" class="btn btn-outline btn-xs" onclick="viewInvoiceDetail(${inv.id})">
             <i class="fa-solid fa-eye"></i> فتح
           </button>
-          <a href="${buildDownloadUrl(`/api/invoices/${inv.id}/export-pdf`)}" target="_blank" class="btn btn-danger-soft btn-xs">
-            <i class="fa-solid fa-file-pdf"></i> PDF
+          <a href="${buildDownloadUrl(`/api/invoices/${inv.id}/export-pdf`, false)}" target="_blank" class="btn btn-danger-soft btn-xs" title="عرض PDF في تاب جديدة">
+            <i class="fa-solid fa-eye"></i> عرض PDF
           </a>
         </div>
       </td>
@@ -1914,7 +1948,10 @@ function renderRepoFiles() {
   }
 
   tbody.innerHTML = files.map((f) => {
-    const dlUrl = buildDownloadUrl(`/api/repository/download?path=${encodeURIComponent(f.rel_path)}`);
+    const ext = (f.ext || "").toLowerCase();
+    const canOpenInline = [".pdf", ".png", ".jpg", ".jpeg", ".webp", ".jfif"].includes(ext);
+    const viewUrl = buildDownloadUrl(`/api/repository/download?path=${encodeURIComponent(f.rel_path)}`, false);
+    const dlUrl = buildDownloadUrl(`/api/repository/download?path=${encodeURIComponent(f.rel_path)}`, true);
     return `
       <tr>
         <td class="fw-bold">${getFileTypeIcon(f.ext)} &nbsp;${escapeHtml(f.name)}</td>
@@ -1923,10 +1960,16 @@ function renderRepoFiles() {
         <td class="text-center tabular-nums text-muted">${escapeHtml(f.mtime)}</td>
         <td class="text-center">
           <div class="action-group">
-            <button type="button" class="btn btn-outline btn-xs" data-preview-path="${escapeHtml(f.rel_path)}">
-              <i class="fa-solid fa-eye"></i> معاينة
-            </button>
-            <a href="${dlUrl}" target="_blank" class="btn btn-primary btn-xs">
+            ${canOpenInline ? `
+              <a href="${viewUrl}" target="_blank" class="btn btn-outline btn-xs" title="عرض في تاب جديدة بدون تحميل">
+                <i class="fa-solid fa-up-right-from-square"></i> عرض
+              </a>
+            ` : `
+              <button type="button" class="btn btn-outline btn-xs" data-preview-path="${escapeHtml(f.rel_path)}">
+                <i class="fa-solid fa-eye"></i> معاينة
+              </button>
+            `}
+            <a href="${dlUrl}" target="_blank" class="btn btn-primary btn-xs" title="تحميل على الجهاز">
               <i class="fa-solid fa-download"></i> تحميل
             </a>
           </div>
@@ -1953,7 +1996,8 @@ async function previewRepoFile(relPath) {
     const data = await res.json();
     if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-file text-primary"></i> ${escapeHtml(data.filename || relPath)}`;
 
-    const dlUrl = buildDownloadUrl(`/api/repository/download?path=${encodeURIComponent(relPath)}`);
+    const viewUrl = buildDownloadUrl(`/api/repository/download?path=${encodeURIComponent(relPath)}`, false);
+    const dlUrl = buildDownloadUrl(`/api/repository/download?path=${encodeURIComponent(relPath)}`, true);
 
     if (data.type === "excel") {
       const sheets = data.sheets || [];
@@ -1976,7 +2020,10 @@ async function previewRepoFile(relPath) {
       contentEl.innerHTML = `
         <div style="margin-bottom:0.85rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
           <span class="badge badge-danger">ملف PDF • ${escapeHtml(data.pages_count)} صفحة</span>
-          <a href="${dlUrl}" target="_blank" class="btn btn-danger btn-sm"><i class="fa-solid fa-file-pdf"></i> فتح / تحميل PDF</a>
+          <div class="action-group">
+            <a href="${viewUrl}" target="_blank" class="btn btn-primary btn-sm"><i class="fa-solid fa-eye"></i> عرض في تاب جديدة</a>
+            <a href="${dlUrl}" target="_blank" class="btn btn-danger btn-sm"><i class="fa-solid fa-download"></i> تحميل PDF</a>
+          </div>
         </div>
         <div class="repo-pdf-text">${escapeHtml(data.text || "لا يوجد نص مستخرج — يمكنك فتح الملف مباشرة بالزر أعلاه.")}</div>
       `;

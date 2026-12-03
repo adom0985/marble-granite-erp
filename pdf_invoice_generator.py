@@ -1,200 +1,360 @@
+# -*- coding: utf-8 -*-
+import html
 import os
-import pymupdf
 from collections import defaultdict
+import pymupdf
+
+
+def _esc(val) -> str:
+    if val is None:
+        return ""
+    return html.escape(str(val))
+
 
 def generate_invoice_pdf(invoice_dict, output_path):
     """
-    Generates an official A4 Landscape (بالعرض) PDF invoice matching the exact traditional
-    marble workshop template requested by the user:
-    - Orientation: A4 Landscape (842 x 595 pt) for generous width and perfect readability.
-    - Strictly Right-to-Left (RTL) visual reading:
-      * Top Meta Grid (yellow labels, bold values, crisp black borders).
-      * Main Items Grid (light blue headers, bold numbers, pink grand total bar).
-      * Right-aligned Summary Card "ملخص الجرار" (yellow header, green sub-headers, green total).
-    - Summary Table groups ONLY by material name / thickness (e.g. 'صني 3 سم', 'ترابيع سيلفيا').
-      Never split by dimensions/lengths!
-    - Automatic pagination for multi-row invoices without any content clipping.
-    - Fits up to 17 items on a single landscape page when compact.
-    - Strictly NO corporate banners or signatures.
+    Generates an executive, luxury A4 Landscape PDF invoice for Galal Marble & Granite:
+    - Midnight Slate Navy (#0f2942) + Burnished Marble Gold (#c8943a) palette.
+    - Strictly Right-to-Left (RTL) Arabic typography with crisp tabular numbers.
+    - Preserves all accounting precision: exact qty, area (3 decimals), price & totals (2 decimals).
+    - Omits driver/vehicle row automatically when not provided (e.g. Haj Salah standalone invoices).
+    - Truck Summary groups ONLY by material name / thickness (never split by dimensions).
+    - Fits compactly on 1 A4 Landscape page for up to 16 items, with clean pagination beyond that.
     """
-    inv_no = invoice_dict.get("invoice_no", "INV-2026")
-    inv_date = invoice_dict.get("invoice_date", "2026-10-27")
-    client_name = invoice_dict.get("client_name", "الحاج صلاح")
-    driver_name = invoice_dict.get("driver_name", "") or "-"
-    car_no = invoice_dict.get("car_no", "") or "-"
-    loading_place = invoice_dict.get("loading_place", "") or "-"
-    supervisor = invoice_dict.get("supervisor", "") or "-"
-    general_notes = invoice_dict.get("notes", "") or "-"
-    items = invoice_dict.get("items", [])
+    inv_no = str(invoice_dict.get("invoice_no") or "INV-2026")
+    inv_date = str(invoice_dict.get("invoice_date") or "-")
+    client_name = str(invoice_dict.get("client_name") or "-")
+    driver_name = str(invoice_dict.get("driver_name") or "").strip()
+    car_no = str(invoice_dict.get("car_no") or "").strip()
+    loading_place = str(invoice_dict.get("loading_place") or "").strip()
+    supervisor = str(invoice_dict.get("supervisor") or "أحمد جلال").strip() or "أحمد جلال"
+    general_notes = str(invoice_dict.get("notes") or "").strip()
+    status = str(invoice_dict.get("status") or "").strip()
+    items = invoice_dict.get("items", []) or []
 
     tot_qty = sum(float(it.get("qty") or 0) for it in items)
     tot_area = sum(float(it.get("area") or 0) for it in items)
     tot_amount = sum(float(it.get("total") or 0) for it in items)
     discount = float(invoice_dict.get("discount") or 0)
-    net_amount = float(invoice_dict.get("net_amount") or (tot_amount - discount))
+    net_amount = float(invoice_dict.get("net_amount") if invoice_dict.get("net_amount") is not None else (tot_amount - discount))
 
-    # Summary table data: group ONLY by material name / thickness! NEVER by length or width!
-    summary_groups = defaultdict(lambda: {"qty": 0.0, "area": 0.0, "price": 0.0, "total": 0.0})
+    is_supplier = client_name.strip() == "عيسى"
+    is_outside = "خارج الحساب" in status
+    doc_title = "بيان توريد رخام وجرانيت" if is_supplier else "فاتورة مبيعات رخام وجرانيت"
+    party_label = "المورد" if is_supplier else "العميل"
+
+    # Truck summary: group ONLY by material name / thickness & free flag (NEVER split by length/width)
+    summary_groups = defaultdict(lambda: {"qty": 0.0, "area": 0.0, "price": 0.0, "total": 0.0, "is_free": False})
     for it in items:
         mat = (it.get("material_name") or "خامة").strip()
         is_free = bool(it.get("is_free", False)) or (float(it.get("price") or 0) == 0 and "فري" in (it.get("notes") or ""))
-        if is_free and "فري" not in mat:
-            mat_key = f"{mat} (فري)"
-        else:
-            mat_key = mat
+        mat_key = f"{mat} (فري)" if (is_free and "فري" not in mat) else mat
         summary_groups[mat_key]["qty"] += float(it.get("qty") or 0)
         summary_groups[mat_key]["area"] += float(it.get("area") or 0)
+        summary_groups[mat_key]["is_free"] = is_free
         p = float(it.get("price") or 0)
         if p > 0:
             summary_groups[mat_key]["price"] = p
         summary_groups[mat_key]["total"] += float(it.get("total") or 0)
 
     summary_rows_html = ""
-    for mat_name, g in summary_groups.items():
-        g_q_str = f"{g['qty']:,.0f}" if float(g['qty']).is_integer() else f"{g['qty']:,.2f}"
-        p_val = g['price']
-        p_str = f"{p_val:,.2f}" if p_val > 0 else "0.00"
+    for idx_g, (mat_name, g) in enumerate(summary_groups.items()):
+        g_q_str = f"{g['qty']:,.0f}" if float(g["qty"]).is_integer() else f"{g['qty']:,.2f}"
+        p_str = f"{g['price']:,.2f}" if g["price"] > 0 else "0.00"
+        row_bg = "#fffbeb" if g["is_free"] else ("#ffffff" if idx_g % 2 == 0 else "#f8fafc")
         summary_rows_html += f"""
-        <tr style="background:#ffffff;">
-            <td style="border:1.2px solid #000; padding:2px 4px; text-align:center; font-weight:900; font-size:10px;">{g['total']:,.2f}</td>
-            <td style="border:1.2px solid #000; padding:2px 4px; text-align:center; font-size:9.5px;">{p_str}</td>
-            <td style="border:1.2px solid #000; padding:2px 4px; text-align:center; font-weight:bold; font-size:10px;">{g['area']:,.3f}</td>
-            <td style="border:1.2px solid #000; padding:2px 4px; text-align:center; font-weight:bold; font-size:10px;">{g_q_str}</td>
-            <td style="border:1.2px solid #000; padding:2px 6px; text-align:center; font-weight:900; font-size:10px;">{mat_name}</td>
+        <tr style="background:{row_bg};">
+            <td style="font-weight:800; color:#0f2942; text-align:right; padding-right:8px;">{_esc(mat_name)}</td>
+            <td style="font-weight:700;">{g_q_str}</td>
+            <td style="font-weight:700;">{g['area']:,.3f}</td>
+            <td style="color:#475569;">{p_str}</td>
+            <td style="font-weight:900; color:#0f2942;">{g['total']:,.2f}</td>
         </tr>
         """
 
     tot_q_str = f"{tot_qty:,.0f}" if float(tot_qty).is_integer() else f"{tot_qty:,.2f}"
+    has_driver = (
+        (driver_name not in ("", "-"))
+        or (car_no not in ("", "-"))
+        or (loading_place not in ("", "-"))
+    )
 
-    has_driver = bool(driver_name and driver_name.strip() not in ("", "-")) or bool(car_no and car_no.strip() not in ("", "-")) or bool(loading_place and loading_place.strip() not in ("", "-"))
+    compact_pad = "2.2px 4px" if len(items) > 12 else "3.6px 5px"
+    row_font = "9px" if len(items) > 12 else "9.6px"
 
-    css_head = """
+    css_head = f"""
     <style>
-        body {
+        body {{
             font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
             margin: 0;
             padding: 0;
-            color: #000000;
-            line-height: 1.1;
-        }
-        table {
+            color: #0f172a;
+            line-height: 1.25;
+            direction: rtl;
+        }}
+        table {{
             border-collapse: collapse;
             width: 100%;
-        }
-        td, th {
-            line-height: 1.1;
-        }
-        .meta-table td {
-            border: 1.5px solid #000000;
-            padding: 2.5px 5px;
-            text-align: center;
+        }}
+        .brand-banner {{
+            background-color: #0f2942;
+            color: #ffffff;
+            border-bottom: 3px solid #c8943a;
+            margin-bottom: 7px;
+        }}
+        .brand-banner td {{
+            padding: 8px 12px;
+            vertical-align: middle;
+        }}
+        .brand-title {{
+            font-size: 15px;
+            font-weight: 900;
+            color: #ffffff;
+            margin: 0;
+        }}
+        .brand-sub {{
+            font-size: 9.5px;
+            color: #e8c47a;
+            font-weight: 700;
+            margin-top: 2px;
+        }}
+        .inv-pill {{
+            background-color: #193e60;
+            border: 1px solid #c8943a;
+            color: #ffffff;
+            padding: 5px 12px;
             font-size: 11px;
-        }
-        .lbl {
-            background-color: #fef08a; /* Yellow */
             font-weight: 900;
-            color: #000000;
-        }
-        .val {
-            background-color: #ffffff;
-            font-weight: bold;
-            color: #000000;
-        }
-        .items-table th {
-            background-color: #dbeafe; /* Light Blue */
-            color: #000000;
-            font-weight: 900;
-            border: 1.2px solid #000000;
-            padding: 2.5px 2px;
             text-align: center;
+            display: inline-block;
+        }}
+        .outside-badge {{
+            background-color: #fef3c7;
+            color: #92400e;
+            border: 1px solid #d97706;
+            padding: 2px 7px;
+            font-size: 9px;
+            font-weight: 900;
+        }}
+        .meta-table {{
+            margin-bottom: 7px;
+            border: 1px solid #cbd5e1;
+        }}
+        .meta-table td {{
+            border: 1px solid #cbd5e1;
+            padding: 4px 7px;
             font-size: 10px;
-        }
-        .items-table td {
-            border: 1.2px solid #000000;
-            padding: 1.8px 2px;
+            text-align: center;
+        }}
+        .meta-lbl {{
+            background-color: #f1f5f9;
+            color: #334155;
+            font-weight: 800;
+            width: 10%;
+        }}
+        .meta-val {{
+            background-color: #ffffff;
+            color: #0f172a;
+            font-weight: 800;
+        }}
+        .meta-client {{
+            color: #0f2942;
+            font-size: 12px;
+            font-weight: 900;
+            background-color: #fbf7ee;
+        }}
+        .items-table {{
+            border: 1px solid #94a3b8;
+            margin-bottom: 7px;
+        }}
+        .items-table th {{
+            background-color: #163a5c;
+            color: #ffffff;
+            font-weight: 800;
+            border: 1px solid #0f2942;
+            padding: 4.5px 3px;
             text-align: center;
             font-size: 9.5px;
-        }
-        .pink-total-row td {
-            background-color: #fbcfe8 !important; /* Pink */
-            border: 1.2px solid #000000;
-            padding: 2.5px 2px;
-            font-weight: 900;
-            font-size: 11px;
+        }}
+        .items-table td {{
+            border: 1px solid #cbd5e1;
+            padding: {compact_pad};
             text-align: center;
-            color: #000000;
-        }
-        .summary-table {
-            width: 65%;
-            margin-right: auto;
-            border-collapse: collapse;
-        }
-        .sum-hdr {
-            background-color: #fef08a; /* Yellow */
-            color: #000000;
+            font-size: {row_font};
+            color: #0f172a;
+        }}
+        .items-total-row td {{
+            background-color: #e6eff8;
+            border-top: 2px solid #0f2942;
+            border-bottom: 2px solid #0f2942;
+            border-left: 1px solid #94a3b8;
+            border-right: 1px solid #94a3b8;
+            padding: 5px 4px;
             font-weight: 900;
             font-size: 10.5px;
-            border: 1.2px solid #000000;
-            padding: 2.5px;
-            text-align: center;
-        }
-        .sum-sub th {
-            background-color: #bbf7d0; /* Soft Green */
-            color: #000000;
+            color: #0f2942;
+        }}
+        .bottom-split {{
+            width: 100%;
+            border: none;
+            margin-top: 6px;
+        }}
+        .bottom-split > tbody > tr > td {{
+            border: none;
+            vertical-align: top;
+        }}
+        .summary-table {{
+            border: 1px solid #94a3b8;
+        }}
+        .sum-title {{
+            background-color: #0f2942;
+            color: #ffffff;
+            border-bottom: 2px solid #c8943a;
             font-weight: 900;
-            border: 1.2px solid #000000;
-            padding: 2px 2px;
+            font-size: 10px;
+            padding: 4px 8px;
+            text-align: right;
+        }}
+        .sum-sub th {{
+            background-color: #eef3f8;
+            color: #1e293b;
+            font-weight: 800;
+            border: 1px solid #cbd5e1;
+            padding: 3.5px 4px;
+            font-size: 9px;
             text-align: center;
+        }}
+        .summary-table td {{
+            border: 1px solid #cbd5e1;
+            padding: 3px 4px;
             font-size: 9.5px;
-        }
-        .sum-tot td {
-            background-color: #86efac !important; /* Bright Green */
-            font-weight: 900;
-            border: 1.2px solid #000000;
-            padding: 2.5px 4px;
             text-align: center;
-            color: #000000;
+        }}
+        .sum-tot td {{
+            background-color: #ecfdf5;
+            border-top: 1.5px solid #047857;
+            color: #065f46;
+            font-weight: 900;
+            font-size: 10px;
+            padding: 4px 4px;
+        }}
+        .kpi-card {{
+            border: 1.5px solid #0f2942;
+        }}
+        .kpi-hdr {{
+            background-color: #0f2942;
+            color: #ffffff;
+            border-bottom: 2px solid #c8943a;
+            font-weight: 900;
+            font-size: 10px;
+            padding: 4px 8px;
+            text-align: center;
+        }}
+        .kpi-lbl {{
+            background-color: #f8fafc;
+            color: #334155;
+            font-weight: 700;
+            font-size: 9.5px;
+            padding: 4px 8px;
+            text-align: right;
+            border-bottom: 1px solid #cbd5e1;
+            width: 54%;
+        }}
+        .kpi-val {{
+            background-color: #ffffff;
+            color: #0f172a;
+            font-weight: 900;
             font-size: 10.5px;
-        }
+            padding: 4px 8px;
+            text-align: center;
+            border-bottom: 1px solid #cbd5e1;
+            width: 46%;
+        }}
+        .kpi-grand-lbl {{
+            background-color: #fbf3df;
+            color: #0f2942;
+            font-weight: 900;
+            font-size: 10.5px;
+            padding: 6px 8px;
+            text-align: right;
+            border-top: 1.5px solid #c8943a;
+        }}
+        .kpi-grand-val {{
+            background-color: #fbf3df;
+            color: #0f2942;
+            font-weight: 900;
+            font-size: 13px;
+            padding: 6px 8px;
+            text-align: center;
+            border-top: 1.5px solid #c8943a;
+        }}
+        .notes-footer {{
+            margin-top: 6px;
+            padding: 4px 8px;
+            background-color: #f8fafc;
+            border-right: 3px solid #c8943a;
+            border-top: 1px solid #e2e8f0;
+            border-bottom: 1px solid #e2e8f0;
+            border-left: 1px solid #e2e8f0;
+            font-size: 9px;
+            color: #334155;
+            font-weight: 700;
+        }}
     </style>
+    """
+
+    outside_html = '<span class="outside-badge">فاتورة منفصلة • خارج الحساب</span>' if is_outside else ""
+
+    header_banner = f"""
+    <table class="brand-banner">
+        <tr>
+            <td style="text-align:right; width:64%;">
+                <div class="brand-title">جلال للرخام والجرانيت — {_esc(doc_title)}</div>
+                <div class="brand-sub">بيان مقاسات وكميات معتمد • منظومة الإدارة والمحاسبة الشاملة</div>
+            </td>
+            <td style="text-align:left; width:36%;">
+                {outside_html}
+                <span class="inv-pill">{_esc(inv_no)} &nbsp;|&nbsp; {_esc(inv_date.replace("-", "/"))}</span>
+            </td>
+        </tr>
+    </table>
     """
 
     if has_driver:
         meta_html = f"""
-        <table class="meta-table" style="margin-bottom: 4px;">
+        <table class="meta-table">
             <tr>
-                <td class="val" style="width:17%;">{driver_name}</td>
-                <td class="lbl" style="width:8%;">السائق</td>
-                <td class="val" colspan="3" style="width:42%; font-size:13px; font-weight:900; color:#1e3a8a;">{client_name}</td>
-                <td class="lbl" style="width:8%;">العميل</td>
-                <td class="val" style="width:17%; font-weight:900;">{inv_date}</td>
-                <td class="lbl" style="width:8%;">التاريخ</td>
+                <td class="meta-lbl">{_esc(party_label)}</td>
+                <td class="meta-val meta-client" colspan="3">{_esc(client_name)}</td>
+                <td class="meta-lbl">رقم الفاتورة</td>
+                <td class="meta-val" style="color:#b91c1c;">{_esc(inv_no)}</td>
+                <td class="meta-lbl">التاريخ</td>
+                <td class="meta-val">{_esc(inv_date)}</td>
             </tr>
             <tr>
-                <td class="val" style="width:17%; font-weight:900; color:#b91c1c; font-size:12px;">{inv_no}</td>
-                <td class="lbl" style="width:8%;">رقم الفاتوره</td>
-                <td class="val" style="width:17%;">{supervisor}</td>
-                <td class="lbl" style="width:8%;">المشرف</td>
-                <td class="val" style="width:17%;">{loading_place}</td>
-                <td class="lbl" style="width:8%;">مكان التحميل</td>
-                <td class="val" style="width:17%;">{car_no}</td>
-                <td class="lbl" style="width:8%;">رقم السيارة / الكونتر</td>
+                <td class="meta-lbl">السائق</td>
+                <td class="meta-val">{_esc(driver_name or "-")}</td>
+                <td class="meta-lbl">السيارة</td>
+                <td class="meta-val">{_esc(car_no or "-")}</td>
+                <td class="meta-lbl">التحميل</td>
+                <td class="meta-val">{_esc(loading_place or "-")}</td>
+                <td class="meta-lbl">المسؤول</td>
+                <td class="meta-val">{_esc(supervisor)}</td>
             </tr>
         </table>
         """
     else:
-        # Clean single-row header when driver info is omitted: التاريخ | العميل | المسؤول | رقم الفاتورة
         meta_html = f"""
-        <table class="meta-table" style="margin-bottom: 4px;">
+        <table class="meta-table">
             <tr>
-                <td class="val" style="width:18%; font-weight:900; color:#b91c1c; font-size:12px;">{inv_no}</td>
-                <td class="lbl" style="width:10%;">رقم الفاتورة</td>
-                <td class="val" style="width:20%; font-weight:bold; font-size:12px;">{supervisor}</td>
-                <td class="lbl" style="width:10%;">المسؤول</td>
-                <td class="val" style="width:28%; font-size:13.5px; font-weight:900; color:#1e3a8a;">{client_name}</td>
-                <td class="lbl" style="width:8%;">العميل</td>
-                <td class="val" style="width:16%; font-weight:900; font-size:12px;">{inv_date}</td>
-                <td class="lbl" style="width:8%;">التاريخ</td>
+                <td class="meta-lbl">{_esc(party_label)}</td>
+                <td class="meta-val meta-client" style="width:28%;">{_esc(client_name)}</td>
+                <td class="meta-lbl">رقم الفاتورة</td>
+                <td class="meta-val" style="width:16%; color:#b91c1c;">{_esc(inv_no)}</td>
+                <td class="meta-lbl">التاريخ</td>
+                <td class="meta-val" style="width:14%;">{_esc(inv_date)}</td>
+                <td class="meta-lbl">المسؤول</td>
+                <td class="meta-val" style="width:14%;">{_esc(supervisor)}</td>
             </tr>
         </table>
         """
@@ -202,157 +362,197 @@ def generate_invoice_pdf(invoice_dict, output_path):
     table_header = """
     <thead>
         <tr>
-            <th style="width:8%;">ملاحظات</th>
-            <th style="width:12%;">الإجمالي</th>
-            <th style="width:8%;">السعر</th>
-            <th style="width:11%;">المسطح</th>
-            <th style="width:7%;">عرض</th>
-            <th style="width:7%;">طول</th>
-            <th style="width:7%;">عدد</th>
-            <th style="width:22%;">نوع الخامه</th>
-            <th style="width:9%;">كود الصنف</th>
-            <th style="width:9%;">رقم الطرد</th>
+            <th style="width:7%;">رقم الطرد</th>
+            <th style="width:8%;">كود / بلوك</th>
+            <th style="width:23%;">نوع الخامة والصنف</th>
+            <th style="width:7%;">العدد</th>
+            <th style="width:7%;">الطول</th>
+            <th style="width:7%;">العرض</th>
+            <th style="width:11%;">المسطح (م²)</th>
+            <th style="width:9%;">السعر (ج)</th>
+            <th style="width:12%;">الإجمالي (ج)</th>
+            <th style="width:9%;">ملاحظات</th>
         </tr>
     </thead>
     """
 
-    def render_row(it):
+    def render_row(it, idx_r):
         pkg = it.get("package_no") or "-"
         blk = it.get("block_no") or "-"
-        mat = it.get("material_name", "")
+        mat = it.get("material_name") or ""
         q = float(it.get("qty") or 0)
         l = float(it.get("length") or 0)
         w = float(it.get("width") or 0)
         ar = float(it.get("area") or 0)
         p = float(it.get("price") or 0)
         tot = float(it.get("total") or 0)
-        note_str = it.get("notes") or "-"
+        is_free = bool(it.get("is_free", False))
+        note_str = it.get("notes") or ("فري" if is_free else "-")
         q_str = f"{q:,.0f}" if q.is_integer() else f"{q:,.2f}"
+        bg = "#fffbeb" if is_free else ("#ffffff" if idx_r % 2 == 0 else "#f8fafc")
 
         return f"""
-        <tr>
-            <td style="font-size:8.5px;">{note_str}</td>
-            <td style="font-weight:900; font-size:10px;">{tot:,.2f}</td>
-            <td>{p:,.2f}</td>
-            <td style="font-weight:bold;">{ar:,.3f}</td>
-            <td>{w:.2f}</td>
+        <tr style="background-color:{bg};">
+            <td style="color:#475569;">{_esc(pkg)}</td>
+            <td style="color:#475569;">{_esc(blk)}</td>
+            <td style="font-weight:800; color:#0f2942; text-align:right; padding-right:6px;">{_esc(mat)}</td>
+            <td style="font-weight:800;">{q_str}</td>
             <td>{l:.2f}</td>
-            <td style="font-weight:900;">{q_str}</td>
-            <td style="font-weight:900; font-size:10px;">{mat}</td>
-            <td>{blk}</td>
-            <td>{pkg}</td>
+            <td>{w:.2f}</td>
+            <td style="font-weight:800; color:#1e3a5f;">{ar:,.3f}</td>
+            <td>{p:,.2f}</td>
+            <td style="font-weight:900; color:#0f2942;">{tot:,.2f}</td>
+            <td style="font-size:8.5px; color:#64748b;">{_esc(note_str)}</td>
         </tr>
         """
 
-    summary_card_html = f"""
-    <table class="summary-table" style="margin-top:4px;">
-        <thead>
-            <tr>
-                <th colspan="5" class="sum-hdr">ملخص الجرار</th>
-            </tr>
-            <tr class="sum-sub">
-                <th style="width:22%;">الإجمالي</th>
-                <th style="width:16%;">السعر</th>
-                <th style="width:18%;">كمية الأمتار</th>
-                <th style="width:16%;">عدد الطاولات</th>
-                <th style="width:28%;">الخامه و البيان</th>
-            </tr>
-        </thead>
-        <tbody>
-            {summary_rows_html}
-            <tr class="sum-tot">
-                <td>{net_amount:,.2f}</td>
-                <td>-</td>
-                <td>{tot_area:,.3f}</td>
-                <td>{tot_q_str}</td>
-                <td>الإجمالي</td>
-            </tr>
-        </tbody>
+    discount_row = ""
+    if discount > 0:
+        discount_row = f"""
+        <tr>
+            <td class="kpi-lbl">الخصم الممنوح:</td>
+            <td class="kpi-val" style="color:#047857;">- {discount:,.2f} ج</td>
+        </tr>
+        """
+
+    bottom_summary_html = f"""
+    <table class="bottom-split">
+        <tr>
+            <td style="width:62%; padding-left:10px;">
+                <table class="summary-table">
+                    <thead>
+                        <tr><th colspan="5" class="sum-title">ملخص الجرار والأصناف (مجمع حسب الخامة)</th></tr>
+                        <tr class="sum-sub">
+                            <th style="width:32%;">الخامة والبيان</th>
+                            <th style="width:14%;">الطاولات</th>
+                            <th style="width:18%;">الأمتار (م²)</th>
+                            <th style="width:15%;">السعر</th>
+                            <th style="width:21%;">الإجمالي (ج)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {summary_rows_html}
+                        <tr class="sum-tot">
+                            <td style="text-align:right; padding-right:8px;">الإجمالي الكلي</td>
+                            <td>{tot_q_str}</td>
+                            <td>{tot_area:,.3f}</td>
+                            <td>—</td>
+                            <td>{net_amount:,.2f} ج</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </td>
+            <td style="width:38%;">
+                <table class="kpi-card">
+                    <tr><th colspan="2" class="kpi-hdr">خلاصة الفاتورة المعتمدة</th></tr>
+                    <tr>
+                        <td class="kpi-lbl">إجمالي العدد (طاولة / قطعة):</td>
+                        <td class="kpi-val">{tot_q_str}</td>
+                    </tr>
+                    <tr>
+                        <td class="kpi-lbl">إجمالي المسطح:</td>
+                        <td class="kpi-val">{tot_area:,.3f} م²</td>
+                    </tr>
+                    {discount_row}
+                    <tr>
+                        <td class="kpi-grand-lbl">صافي الإجمالي المستحق:</td>
+                        <td class="kpi-grand-val">{net_amount:,.2f} ج</td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
     </table>
     """
 
-    doc = pymupdf.open()
-    rect = pymupdf.Rect(16, 12, 826, 583) # A4 Landscape printable rectangle
+    notes_html = ""
+    if general_notes and general_notes not in ("-", "حساب الحاج صلاح جديد"):
+        notes_html = f'<div class="notes-footer">ملاحظات: {_esc(general_notes)}</div>'
 
-    # Pagination logic in Landscape:
-    # If <= 17 items, fit cleanly on 1 landscape page
-    if len(items) <= 17:
-        rows_str = "".join(render_row(it) for it in items)
+    doc = pymupdf.open()
+    rect = pymupdf.Rect(18, 16, 824, 579)
+
+    if len(items) <= 16:
+        rows_str = "".join(render_row(it, i) for i, it in enumerate(items))
         page_html = f"""
-        <!DOCTYPE html><html><head><meta charset="utf-8">{css_head}</head><body>
+        <!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8">{css_head}</head><body>
+        {header_banner}
         {meta_html}
         <table class="items-table">
             {table_header}
             <tbody>
                 {rows_str}
-                <tr class="pink-total-row">
-                    <td></td>
-                    <td style="font-size:11px;">{net_amount:,.2f}</td>
-                    <td></td>
-                    <td>{tot_area:,.3f}</td>
-                    <td></td>
-                    <td></td>
+                <tr class="items-total-row">
+                    <td colspan="3" style="text-align:right; padding-right:8px;">إجمالي الفاتورة ({len(items)} بنود)</td>
                     <td>{tot_q_str}</td>
-                    <td colspan="3" style="font-size:11px;">الإجمالي</td>
+                    <td colspan="2">—</td>
+                    <td>{tot_area:,.3f}</td>
+                    <td>—</td>
+                    <td style="font-size:11.5px;">{net_amount:,.2f}</td>
+                    <td>ج.م</td>
                 </tr>
             </tbody>
         </table>
-        {summary_card_html}
+        {bottom_summary_html}
+        {notes_html}
         </body></html>
         """
         page = doc.new_page(width=842, height=595)
         page.insert_htmlbox(rect, page_html)
     else:
-        # Multi-page Landscape layout
-        if len(items) <= 40:
-            chunks = [items[:20], items[20:]]
-        else:
-            chunks = [items[:20]]
-            rem = items[20:]
-            while rem:
-                chunks.append(rem[:22])
-                rem = rem[22:]
+        chunks = []
+        chunks.append(items[:18])
+        rem = items[18:]
+        while rem:
+            chunks.append(rem[:21])
+            rem = rem[21:]
 
         total_pages = len(chunks)
         for p_idx, chunk in enumerate(chunks, 1):
-            is_first = (p_idx == 1)
-            is_last = (p_idx == total_pages)
-
-            rows_str = "".join(render_row(it) for it in chunk)
+            is_first = p_idx == 1
+            is_last = p_idx == total_pages
+            rows_str = "".join(render_row(it, i) for i, it in enumerate(chunk))
 
             if is_first:
-                header_part = meta_html
+                header_part = header_banner + meta_html
             else:
                 header_part = f"""
-                <div style="display:flex; justify-content:space-between; margin-bottom:6px; border-bottom:1.5px solid #000; padding-bottom:3px;">
-                    <span style="font-size:12px; font-weight:900; color:#1e3a8a;">{inv_no} - العميل: {client_name} (استكمال البنود)</span>
-                    <span style="font-size:11px; font-weight:bold; color:#64748b;">صفحة ( {p_idx} من {total_pages} )</span>
-                </div>
+                <table class="brand-banner">
+                    <tr>
+                        <td style="text-align:right; font-weight:900; font-size:12px;">
+                            جلال للرخام والجرانيت — {_esc(inv_no)} ({_esc(client_name)}) • استكمال البنود
+                        </td>
+                        <td style="text-align:left; font-size:10px; color:#e8c47a; font-weight:800;">
+                            صفحة {p_idx} من {total_pages}
+                        </td>
+                    </tr>
+                </table>
                 """
 
             if is_last:
                 bottom_part = f"""
-                <tr class="pink-total-row">
-                    <td></td>
-                    <td style="font-size:11px;">{net_amount:,.2f}</td>
-                    <td></td>
-                    <td>{tot_area:,.3f}</td>
-                    <td></td>
-                    <td></td>
+                <tr class="items-total-row">
+                    <td colspan="3" style="text-align:right; padding-right:8px;">إجمالي الفاتورة ({len(items)} بنود)</td>
                     <td>{tot_q_str}</td>
-                    <td colspan="3" style="font-size:11px;">الإجمالي</td>
+                    <td colspan="2">—</td>
+                    <td>{tot_area:,.3f}</td>
+                    <td>—</td>
+                    <td style="font-size:11.5px;">{net_amount:,.2f}</td>
+                    <td>ج.م</td>
                 </tr>
                 </tbody></table>
-                {summary_card_html}
+                {bottom_summary_html}
+                {notes_html}
                 """
             else:
                 bottom_part = f"""
                 </tbody></table>
-                <div style="text-align:center; font-size:10.5px; font-weight:bold; color:#475569; margin-top:5px;">--- يتبع تفاصيل البنود في الصفحة التالية ---</div>
+                <div style="text-align:center; font-size:9.5px; font-weight:800; color:#475569; margin-top:6px;">
+                    يتبع باقي البنود في الصفحة التالية ({p_idx + 1} من {total_pages})
+                </div>
                 """
 
             page_html = f"""
-            <!DOCTYPE html><html><head><meta charset="utf-8">{css_head}</head><body>
+            <!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8">{css_head}</head><body>
             {header_part}
             <table class="items-table">
                 {table_header}
@@ -364,8 +564,8 @@ def generate_invoice_pdf(invoice_dict, output_path):
             page = doc.new_page(width=842, height=595)
             page.insert_htmlbox(rect, page_html)
 
-    if os.path.dirname(output_path):
-        os.makedirs(os.path.dirname(output_path), exist_ok=True)
-    doc.save(output_path)
+    if output_path:
+        os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+        doc.save(output_path)
     doc.close()
     return output_path
