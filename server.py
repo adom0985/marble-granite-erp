@@ -1017,7 +1017,64 @@ def serve_upload(filename: str):
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(fpath)
 
-# ----------------- SMART ORDER / TEXT PARSER -----------------
+# ----------------- SMART ORDER / AI VISION + TEXT PARSER -----------------
+
+class AiSettingsModel(BaseModel):
+    api_key: Optional[str] = ""
+    provider: Optional[str] = "auto"
+
+@app.get("/api/ai/settings")
+def get_ai_settings_endpoint():
+    from ai_order_parser import get_ai_status_summary
+    return get_ai_status_summary()
+
+@app.post("/api/ai/settings")
+def save_ai_settings_endpoint(data: AiSettingsModel):
+    from ai_order_parser import save_ai_settings, get_ai_status_summary
+    if not IS_VERCEL:
+        save_ai_settings(api_key=data.api_key or "", provider=data.provider or "auto")
+    status = get_ai_status_summary()
+    if data.api_key and not status["configured"]:
+        k = data.api_key.strip()
+        status = {
+            "configured": True,
+            "provider": "gemini" if k.startswith("AIza") else (data.provider or "openai"),
+            "masked_key": k[:4] + "••••" + k[-4:] if len(k) >= 10 else "••••••"
+        }
+    return {"status": "success", **status}
+
+@app.post("/api/orders/parse-smart")
+async def parse_smart_order_endpoint(
+    instructions: str = Form(""),
+    ai_api_key: str = Form(""),
+    ai_provider: str = Form("auto"),
+    image: Optional[UploadFile] = File(None),
+):
+    from ai_order_parser import parse_smart_order
+
+    conn = get_connection()
+    c = conn.cursor()
+    known_clients = [r["name"] for r in c.execute("SELECT name FROM clients ORDER BY name ASC").fetchall()]
+    known_materials = {r["name"]: r["default_price"] for r in c.execute("SELECT name, default_price FROM materials").fetchall()}
+    conn.close()
+
+    image_bytes = None
+    if image is not None and image.filename:
+        image_bytes = await image.read()
+        if not image_bytes:
+            image_bytes = None
+
+    if not image_bytes and not (instructions or "").strip():
+        raise HTTPException(status_code=400, detail="يرجى رفع صورة أو كتابة تعليمات ومقاسات أولاً")
+
+    return parse_smart_order(
+        instructions=instructions or "",
+        image_bytes=image_bytes,
+        known_clients=known_clients,
+        known_materials=known_materials,
+        override_api_key=ai_api_key or "",
+        override_provider=ai_provider or "auto",
+    )
 
 @app.post("/api/orders/parse-text")
 def parse_order_text(order: ParseOrderTextModel):

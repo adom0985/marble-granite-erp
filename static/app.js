@@ -37,6 +37,9 @@ let currentStatementFilter = "all";
 let currentActiveTab = "dashboard-pane";
 let appInitialized = false;
 let confirmModalCallback = null;
+let smartSelectedFile = null;
+let smartLastResult = null;
+let pendingSmartAttachmentFile = null;
 
 const SPECIAL_EXCEL_CLIENTS = new Set([
   "الحاج صلاح",
@@ -898,6 +901,18 @@ async function saveCurrentInvoice() {
     if (!res.ok) throw new Error(data.detail || "تعذر حفظ الفاتورة");
 
     setInvoiceEditMode(data.invoice_no || payload.invoice_no, data.invoice_id);
+
+    // If user created this invoice from a Smart Order photo and checked auto-attach, upload photo now
+    if (pendingSmartAttachmentFile && data.invoice_id) {
+      try {
+        const fd = new FormData();
+        fd.append("file", pendingSmartAttachmentFile);
+        fd.append("caption", "صورة الورقة الأصلية (أمر ذكي)");
+        await fetch(`/api/invoices/${data.invoice_id}/attachments`, { method: "POST", body: fd });
+        pendingSmartAttachmentFile = null;
+      } catch (_) {}
+    }
+
     showToast(
       isUpdate ? "تم تحديث الفاتورة وحفظها بنجاح" : "تم حفظ الفاتورة وتحديث الحسابات بنجاح",
       "success"
@@ -1061,52 +1076,317 @@ async function uploadInvoicePhoto() {
   }
 }
 
+function openMobileLinkModal() {
+  openModal("mobile-link-modal");
+}
+
+async function copyShortMobileLink() {
+  const url = "https://is.gd/alqersh";
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast("تم نسخ الرابط المختصر (is.gd/alqersh) بنجاح", "success", 3000);
+  } catch {
+    const tmp = document.createElement("input");
+    tmp.value = url;
+    document.body.appendChild(tmp);
+    tmp.select();
+    document.execCommand("copy");
+    tmp.remove();
+    showToast("تم نسخ الرابط المختصر (is.gd/alqersh)", "success", 3000);
+  }
+}
+
+function toggleAiSettingsDrawer(forceOpen) {
+  const form = document.getElementById("ai-settings-form");
+  if (!form) return;
+  if (typeof forceOpen === "boolean") form.classList.toggle("open", forceOpen);
+  else form.classList.toggle("open");
+}
+
+async function refreshAiStatusBadge() {
+  const badge = document.getElementById("ai-status-badge");
+  if (!badge) return;
+  const localKey = (localStorage.getItem("erp_ai_api_key") || "").trim();
+  try {
+    const res = await fetch("/api/ai/settings");
+    const data = res.ok ? await res.json() : { configured: false };
+    if (data.configured || localKey) {
+      const prov = data.configured ? data.provider : (localKey.startsWith("AIza") ? "gemini" : "openai");
+      badge.className = "badge badge-success";
+      badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> مفعّل (${escapeHtml(prov.toUpperCase())})`;
+    } else {
+      badge.className = "badge badge-warning";
+      badge.innerHTML = `<i class="fa-solid fa-key"></i> النصوص تعمل فوراً • أضف مفتاح Gemini المجاني لصور خط اليد`;
+    }
+  } catch {
+    badge.className = localKey ? "badge badge-success" : "badge badge-slate";
+    badge.textContent = localKey ? "مفعّل (محفوظ بالمتصفح)" : "جاهز للنصوص";
+  }
+}
+
+async function saveAiKeySettings() {
+  const inp = document.getElementById("ai-key-input");
+  const key = (inp?.value || "").trim();
+  if (!key) {
+    showToast("يرجى لصق مفتاح الـ API أولاً", "warning");
+    return;
+  }
+  localStorage.setItem("erp_ai_api_key", key);
+  try {
+    const res = await fetch("/api/ai/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ api_key: key, provider: "auto" })
+    });
+    if (!res.ok) throw new Error("تعذر حفظ المفتاح على الخادم");
+    if (inp) inp.value = "";
+    toggleAiSettingsDrawer(false);
+    await refreshAiStatusBadge();
+    showToast("تم حفظ مفتاح الذكاء الاصطناعي بنجاح — يمكنك الآن رفع أي صورة!", "success", 4200);
+  } catch (err) {
+    await refreshAiStatusBadge();
+    showToast("تم حفظ المفتاح في المتصفح وجاهز للاستخدام فوراً", "success", 3500);
+  }
+}
+
+function handleSmartImageSelect(file) {
+  if (!file || !file.type.startsWith("image/")) {
+    showToast("يرجى اختيار ملف صورة صالح (JPG / PNG / WEBP)", "warning");
+    return;
+  }
+  smartSelectedFile = file;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = document.getElementById("smart-img-preview");
+    const wrap = document.getElementById("smart-img-preview-wrap");
+    const dz = document.getElementById("smart-dropzone");
+    if (img) img.src = e.target.result;
+    if (wrap) wrap.classList.add("visible");
+    if (dz) dz.style.display = "none";
+  };
+  reader.readAsDataURL(file);
+  showToast(`تم إرفاق الصورة: ${file.name || "صورة ملصقة"}`, "info", 2200);
+}
+
+function clearSmartImage() {
+  smartSelectedFile = null;
+  const inp = document.getElementById("smart-image-input");
+  const wrap = document.getElementById("smart-img-preview-wrap");
+  const dz = document.getElementById("smart-dropzone");
+  if (inp) inp.value = "";
+  if (wrap) wrap.classList.remove("visible");
+  if (dz) dz.style.display = "block";
+}
+
+function appendSmartChip(snippet) {
+  const ta = document.getElementById("smart-order-input");
+  if (!ta) return;
+  const cur = ta.value.trim();
+  ta.value = cur ? `${cur} ${snippet}` : snippet;
+  ta.focus();
+}
+
+function initSmartDropzoneEvents() {
+  const dz = document.getElementById("smart-dropzone");
+  if (dz && !dz.dataset.wired) {
+    dz.dataset.wired = "1";
+    ["dragenter", "dragover"].forEach((ev) => {
+      dz.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dz.classList.add("drag-over");
+      });
+    });
+    ["dragleave", "drop"].forEach((ev) => {
+      dz.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dz.classList.remove("drag-over");
+      });
+    });
+    dz.addEventListener("drop", (e) => {
+      const f = e.dataTransfer?.files?.[0];
+      if (f) handleSmartImageSelect(f);
+    });
+  }
+
+  if (!document.body.dataset.smartPasteWired) {
+    document.body.dataset.smartPasteWired = "1";
+    document.addEventListener("paste", (e) => {
+      const modal = document.getElementById("smart-order-modal");
+      if (!modal || !modal.classList.contains("open")) return;
+      const items = e.clipboardData?.items || [];
+      for (const it of items) {
+        if (it.type && it.type.startsWith("image/")) {
+          const f = it.getAsFile();
+          if (f) {
+            handleSmartImageSelect(f);
+            e.preventDefault();
+            break;
+          }
+        }
+      }
+    });
+  }
+}
+
 function openSmartOrderModal() {
+  initSmartDropzoneEvents();
+  clearSmartImage();
+  smartLastResult = null;
   const input = document.getElementById("smart-order-input");
+  const panel = document.getElementById("smart-result-panel");
+  const applyBtn = document.getElementById("btn-smart-apply");
   if (input) input.value = "";
+  if (panel) panel.classList.remove("visible");
+  if (applyBtn) applyBtn.style.display = "none";
   openModal("smart-order-modal");
+  refreshAiStatusBadge();
   setTimeout(() => input?.focus(), 60);
 }
 
 async function processSmartOrderText() {
-  const text = (document.getElementById("smart-order-input")?.value || "").trim();
-  if (!text) {
-    showToast("يرجى لصق نص المقاسات والكميات أولاً", "warning");
+  const instructions = (document.getElementById("smart-order-input")?.value || "").trim();
+  if (!instructions && !smartSelectedFile) {
+    showToast("يرجى رفع صورة أو كتابة تعليمات / مقاسات أولاً", "warning");
     return;
   }
 
+  const btn = document.getElementById("btn-smart-analyze");
+  const prevHtml = btn ? btn.innerHTML : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري التحليل الذكي...`;
+  }
+
   try {
-    const res = await fetch("/api/orders/parse-text", {
+    const fd = new FormData();
+    fd.append("instructions", instructions);
+    const localKey = (localStorage.getItem("erp_ai_api_key") || "").trim();
+    if (localKey) fd.append("ai_api_key", localKey);
+    if (smartSelectedFile) fd.append("image", smartSelectedFile);
+
+    const res = await fetch("/api/orders/parse-smart", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text })
+      body: fd
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "تعذر تحليل النص");
+    if (!res.ok) throw new Error(data.detail || "تعذر تحليل الأمر");
 
-    const parsed = data.parsed_items || [];
-    if (!parsed.length) {
-      showToast("لم يتم التعرف على بنود صالحة في النص، راجع الصيغة", "warning");
+    if (data.needs_ai_key) {
+      toggleAiSettingsDrawer(true);
+      showToast(data.message || "يرجى إضافة مفتاح Gemini المجاني لقراءة الصور بخط اليد", "warning", 6500);
       return;
     }
 
-    const tbody = document.getElementById("invoice-items-tbody");
-    if (tbody) {
-      // Remove empty placeholder rows before inserting
-      Array.from(tbody.querySelectorAll("tr")).forEach((tr) => {
-        const mat = (tr.querySelector(".col-mat")?.value || "").trim();
-        const qty = parseFloat(tr.querySelector(".col-qty")?.value) || 0;
-        if (!mat && qty === 0) tr.remove();
-      });
-      parsed.forEach((it) => addRowToInvoice(it));
+    const parsed = data.parsed_items || [];
+    if (!parsed.length) {
+      showToast("لم يتم العثور على بنود صالحة — تأكد من وضوح الصورة أو المقاسات", "warning", 4500);
+      return;
     }
 
-    recalculateAll();
-    closeModals();
-    showToast(`تم إدراج ${parsed.length} بنداً في الفاتورة تلقائياً`, "success");
+    smartLastResult = data;
+    renderSmartOrderPreview(data);
+
+    if (data.warnings && data.warnings.length) {
+      showToast(data.warnings[0], "warning", 4500);
+    } else {
+      showToast(`تم استخراج ${parsed.length} بنداً بنجاح — راجعهم ثم اضغط «إدراج في الفاتورة»`, "success", 3800);
+    }
   } catch (err) {
     showToast(err.message || "حدث خطأ أثناء التحليل الذكي", "error");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml;
+    }
   }
+}
+
+function renderSmartOrderPreview(data) {
+  const panel = document.getElementById("smart-result-panel");
+  const engEl = document.getElementById("smart-result-engine");
+  const metaEl = document.getElementById("smart-result-meta");
+  const tbody = document.getElementById("smart-result-tbody");
+  const applyBtn = document.getElementById("btn-smart-apply");
+  if (!panel || !tbody) return;
+
+  const meta = data.meta || {};
+  const sum = data.summary || {};
+  const items = data.parsed_items || [];
+
+  if (engEl) engEl.textContent = data.engine || "smart-parser";
+  if (metaEl) {
+    const badges = [];
+    if (meta.client_name) badges.push(`<span class="badge badge-primary">العميل: ${escapeHtml(meta.client_name)}</span>`);
+    if (meta.invoice_no) badges.push(`<span class="badge badge-gold">رقم: ${escapeHtml(meta.invoice_no)}</span>`);
+    if (meta.invoice_date) badges.push(`<span class="badge badge-slate">التاريخ: ${escapeHtml(meta.invoice_date)}</span>`);
+    if (meta.loading_place) badges.push(`<span class="badge badge-slate">التحميل: ${escapeHtml(meta.loading_place)}</span>`);
+    badges.push(`<span class="badge badge-success">الإجمالي: ${fmtMoney(sum.total_amount)} ج.م (${fmtArea(sum.total_area)} م² • ${fmtInt(sum.total_pieces)} قطعة)</span>`);
+    metaEl.innerHTML = badges.join("");
+  }
+
+  tbody.innerHTML = items.map((it) => `
+    <tr>
+      <td class="fw-bold">${escapeHtml(it.material_name)}${it.is_free ? ' <span class="badge badge-warning">فري</span>' : ""}</td>
+      <td class="text-center tabular-nums fw-bold">${fmtInt(it.qty)}</td>
+      <td class="text-center tabular-nums">${Number(it.length || 0).toFixed(2)}</td>
+      <td class="text-center tabular-nums">${Number(it.width || 0).toFixed(2)}</td>
+      <td class="text-center tabular-nums fw-bold">${Number(it.area || 0).toFixed(3)}</td>
+      <td class="text-center tabular-nums">${fmtMoney(it.price)}</td>
+      <td class="text-left tabular-nums fw-bold text-primary">${fmtMoney(it.total)}</td>
+    </tr>
+  `).join("");
+
+  panel.classList.add("visible");
+  if (applyBtn) applyBtn.style.display = "inline-flex";
+}
+
+function applySmartOrderToInvoice() {
+  if (!smartLastResult || !(smartLastResult.parsed_items || []).length) {
+    showToast("يرجى تحليل الأمر أولاً", "warning");
+    return;
+  }
+
+  const meta = smartLastResult.meta || {};
+  const items = smartLastResult.parsed_items || [];
+  const autoAttach = Boolean(document.getElementById("smart-auto-attach")?.checked);
+
+  if (autoAttach && smartSelectedFile) {
+    pendingSmartAttachmentFile = smartSelectedFile;
+  } else {
+    pendingSmartAttachmentFile = null;
+  }
+
+  // Switch to Invoice Builder pane cleanly if we are on another tab
+  if (currentActiveTab !== "new-invoice-pane") {
+    setupInitialInvoiceRows();
+    switchTab("new-invoice-pane");
+  }
+
+  const setIfVal = (id, v) => {
+    const el = document.getElementById(id);
+    if (el && v) el.value = v;
+  };
+  setIfVal("meta-client-name", meta.client_name);
+  setIfVal("meta-inv-no", meta.invoice_no);
+  setIfVal("meta-inv-date", meta.invoice_date);
+  setIfVal("meta-driver-name", meta.driver_name);
+  setIfVal("meta-car-no", meta.car_no);
+  setIfVal("meta-loading-place", meta.loading_place);
+  setIfVal("meta-notes", meta.notes);
+
+  const tbody = document.getElementById("invoice-items-tbody");
+  if (tbody) {
+    Array.from(tbody.querySelectorAll("tr")).forEach((tr) => {
+      const mat = (tr.querySelector(".col-mat")?.value || "").trim();
+      const qty = parseFloat(tr.querySelector(".col-qty")?.value) || 0;
+      if (!mat && qty === 0) tr.remove();
+    });
+    items.forEach((it) => addRowToInvoice(it));
+  }
+
+  recalculateAll();
+  closeModals();
+  showToast(`تم إدراج ${items.length} بنداً وبيانات الفاتورة بنجاح — راجعها واضغط «حفظ الفاتورة»`, "success", 4800);
 }
 
 function prefillSampleInvoice() {

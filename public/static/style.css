@@ -2017,3 +2017,221 @@ select {
     display: none !important;
   }
 }
+
+/* ==================== SMART ORDER STUDIO (IMAGE + INSTRUCTIONS) ==================== */
+.smart-dropzone {
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  padding: 1.15rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all var(--transition);
+  position: relative;
+  margin-bottom: 1rem;
+}
+
+.smart-dropzone:hover,
+.smart-dropzone.drag-over {
+  border-color: var(--brand-primary);
+  background: #f0f7ff;
+}
+
+.smart-dropzone-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0f2942, #1b4d78);
+  color: #f6d58b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  margin-bottom: 0.55rem;
+}
+
+.smart-dropzone h4 {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 0.2rem;
+}
+
+.smart-dropzone p {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.smart-img-preview-wrap {
+  display: none;
+  position: relative;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 0.65rem;
+  background: #0f172a;
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.smart-img-preview-wrap.visible {
+  display: block;
+}
+
+.smart-img-preview-wrap img {
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.smart-img-remove-btn {
+  position: absolute;
+  top: 0.55rem;
+  left: 0.55rem;
+}
+
+.smart-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.85rem;
+}
+
+.smart-chip {
+  background: #eef4fa;
+  color: #0f2942;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 0.24rem 0.72rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.smart-chip:hover {
+  background: #0f2942;
+  color: #ffffff;
+  border-color: #0f2942;
+}
+
+.ai-settings-bar {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 0.95rem;
+  margin-bottom: 1rem;
+}
+
+.ai-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ai-settings-form {
+  display: none;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.ai-settings-form.open {
+  display: block;
+}
+
+.smart-result-panel {
+  display: none;
+  margin-top: 1rem;
+  border: 1.5px solid #bfdbfe;
+  border-radius: var(--radius-md);
+  background: #f8fbff;
+  overflow: hidden;
+}
+
+.smart-result-panel.visible {
+  display: block;
+}
+
+.smart-result-header {
+  background: #0f2942;
+  color: #ffffff;
+  padding: 0.7rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.smart-result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.7rem 1rem;
+  background: #eef5fc;
+  border-bottom: 1px solid #dbeafe;
+}
+
+.smart-attach-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  margin-top: 0.65rem;
+  cursor: pointer;
+}
+
+/* ==================== MOBILE SHORT LINK MODAL ==================== */
+.mobile-link-box {
+  background: linear-gradient(135deg, #0f2942 0%, #173f63 100%);
+  color: #ffffff;
+  border-radius: var(--radius-lg);
+  padding: 1.25rem;
+  text-align: center;
+  border-bottom: 3px solid #c8943a;
+  margin-bottom: 1rem;
+}
+
+.mobile-link-url {
+  display: inline-block;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(232, 196, 122, 0.6);
+  color: #f6d58b;
+  font-size: 1.25rem;
+  font-weight: 900;
+  padding: 0.55rem 1.25rem;
+  border-radius: 10px;
+  margin: 0.6rem 0;
+  direction: ltr;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+
+.mobile-tip-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  font-size: 0.85rem;
+  color: var(--ink-secondary);
+  font-weight: 700;
+}
+
+.mobile-tip-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.mobile-tip-list i {
+  color: var(--brand-accent);
+  margin-top: 0.25rem;
+}
