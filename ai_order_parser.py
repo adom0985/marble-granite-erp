@@ -71,7 +71,7 @@ def detect_provider_and_key(override_key: str = "", override_provider: str = "")
                 break
 
     if key and provider == "auto":
-        if key.startswith("AIza"):
+        if key.startswith("AIza") or key.startswith("AQ."):
             provider = "gemini"
         elif key.startswith("sk-or-"):
             provider = "openrouter"
@@ -143,12 +143,13 @@ def _build_vision_prompt(instructions: str, known_clients: List[str], known_mate
 الخامات المسجلة وأسعارها الافتراضية:
 {mats_str}
 
-قواعد صارمة:
-1. حوّل الأرقام العربية (٠١٢٣٤٥٦٧٨٩) إلى أرقام إنجليزية.
-2. الطول والعرض دائماً بالمتر (مثال: 285 سم = 2.85، 200 سم = 2.00، 185 سم = 1.85).
-3. نفّذ أي قاعدة تعديل في تعليمات المستخدم حرفياً (مثل: "اعمل الريشة سيلفيا" أو "السيلفيا 190 والصني 165" أو "السعر 165" أو "للحاج صلاح").
-4. احسب المسطح لكل سطر: area = qty * length * width (مقرب لـ 3 أرقام عشرية)، والإجمالي: total = area * price (مقرب لرقمين، أو 0 إذا كان مجاني/فري).
-5. أعد النتيجة كـ JSON صالح فقط بدون أي شرح خارج الـ JSON بهذا الهيكل بالضبط:
+قواعد صارمة لقراءة أوراق وفواتير الرخام المصرية بدقة 100%:
+1. الأرقام العربية الشرقية: ٠=0، ١=1، ٢=2، ٣=3، ٤=4، ٥=5، ٦=6، ٧=7، ٨=8، ٩=9. انتبه جداً لعدم الخلط بين ٢ و ٤ أو بين ٢ و ٥ أو بين ٧ و ٨ في خط اليد.
+2. مقاسات طاولات الرخام القياسية: الطول غالباً بين 2.40 و 3.30 متر (240–330 سم)، والعرض غالباً بين 1.50 و 2.15 متر (150–215 سم). حوّل دائماً الطول والعرض للمتر (مثال: ٢٨٥ = 2.85، ٢٠٠ = 2.00، ١٨٥ = 1.85).
+3. قاعدة التحقق الحسابي الإلزامية: في أوراق خط اليد يكتب العميل غالباً (العدد على اليمين | الطول × العرض في الوسط | الناتج/المسطح التقريبي على اليسار بعد علامة =)، مثال: 52 | 285 × 200 = 296. يجب أن تتحقق رياضياً قبل كتابة الـ JSON أن (qty × length × width) يساوي تقريباً الرقم المكتوب بعد علامة = (وأن مجموع المسطحات يطابق الإجمالي المكتوب أسفل الورقة إن وجد). إن لم يطابق، أعد قراءة الأرقام المكتوبة بخط اليد حتى تتطابق المعادلة تماماً!
+4. نفّذ أي قاعدة تعديل في تعليمات المستخدم حرفياً (مثل: "اعمل الريشة سيلفيا" أو "السيلفيا 190 والصني 165" أو "السعر 165" أو "للحاج صلاح").
+5. احسب المسطح لكل سطر: area = qty * length * width (مقرب لـ 3 أرقام عشرية)، والإجمالي: total = area * price (مقرب لرقمين، أو 0 إذا كان مجاني/فري).
+6. أعد النتيجة كـ JSON صالح فقط بدون أي شرح خارج الـ JSON بهذا الهيكل بالضبط:
 {{
   "meta": {{
     "client_name": "",
@@ -188,18 +189,37 @@ def _call_gemini_vision(api_key: str, prompt: str, image_bytes: Optional[bytes],
     payload = {
         "contents": [{"parts": parts}],
         "generationConfig": {
-            "temperature": 0.1,
+            "temperature": 0.0,
             "responseMimeType": "application/json",
         },
     }
 
     last_err = None
+    endpoints = []
     for model_name in ["gemini-2.5-flash", "gemini-2.0-flash"]:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={urllib.parse.quote(api_key)}"
+        endpoints.append((
+            f"gemini:{model_name}",
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
+            {"Content-Type": "application/json", "x-goog-api-key": api_key},
+        ))
+    if api_key.startswith("AQ."):
+        for model_name in ["gemini-2.5-flash", "gemini-2.0-flash"]:
+            endpoints.append((
+                f"vertex:{model_name}",
+                f"https://aiplatform.googleapis.com/v1/publishers/google/models/{model_name}:generateContent?key={urllib.parse.quote(api_key)}",
+                {"Content-Type": "application/json"},
+            ))
+
+    for engine_label, url, hdrs in endpoints:
+        req_payload = dict(payload)
+        gen_cfg = dict(payload["generationConfig"])
+        if "2.5" in engine_label:
+            gen_cfg["thinkingConfig"] = {"thinkingBudget": 2048}
+        req_payload["generationConfig"] = gen_cfg
         req = urllib.request.Request(
             url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            data=json.dumps(req_payload).encode("utf-8"),
+            headers=hdrs,
             method="POST",
         )
         try:
@@ -207,13 +227,13 @@ def _call_gemini_vision(api_key: str, prompt: str, image_bytes: Optional[bytes],
                 data = json.loads(resp.read().decode("utf-8"))
                 candidates = data.get("candidates") or []
                 if candidates:
-                    text = candidates[0]["content"]["parts"][0].get("text", "")
-                    parsed = _extract_json_block(text)
+                    text_out = candidates[0]["content"]["parts"][0].get("text", "")
+                    parsed = _extract_json_block(text_out)
                     if parsed is not None:
-                        return {"data": parsed, "engine": f"gemini:{model_name}"}
+                        return {"data": parsed, "engine": engine_label}
         except urllib.error.HTTPError as e:
             err_body = e.read().decode("utf-8", "ignore")[:300]
-            last_err = f"Gemini HTTP {e.code}: {err_body}"
+            last_err = f"{engine_label} HTTP {e.code}: {err_body}"
         except Exception as e:
             last_err = str(e)
 

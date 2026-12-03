@@ -1038,7 +1038,7 @@ def save_ai_settings_endpoint(data: AiSettingsModel):
         k = data.api_key.strip()
         status = {
             "configured": True,
-            "provider": "gemini" if k.startswith("AIza") else (data.provider or "openai"),
+            "provider": "gemini" if (k.startswith("AIza") or k.startswith("AQ.")) else (data.provider or "openai"),
             "masked_key": k[:4] + "••••" + k[-4:] if len(k) >= 10 else "••••••"
         }
     return {"status": "success", **status}
