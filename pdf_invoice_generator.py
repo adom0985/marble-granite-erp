@@ -11,18 +11,22 @@ def _esc(val) -> str:
     return html.escape(str(val))
 
 
+def _fmt_date(val) -> str:
+    s = str(val or "-").strip()
+    return s.replace("-", "/")
+
+
 def generate_invoice_pdf(invoice_dict, output_path):
     """
-    Generates an executive, luxury A4 Landscape PDF invoice for Galal Marble & Granite:
+    Generates an executive A4 Landscape PDF invoice for Al-Qersh Marble & Granite
+    (القرش للرخام والجرانيت) with true Right-to-Left visual column order in PyMuPDF.
     - Midnight Slate Navy (#0f2942) + Burnished Marble Gold (#c8943a) palette.
-    - Strictly Right-to-Left (RTL) Arabic typography with crisp tabular numbers.
-    - Preserves all accounting precision: exact qty, area (3 decimals), price & totals (2 decimals).
-    - Omits driver/vehicle row automatically when not provided (e.g. Haj Salah standalone invoices).
+    - Preserves 100% exact accounting numbers (qty, area 3 decimals, price & totals 2 decimals).
+    - Omits driver/vehicle row automatically when not provided.
     - Truck Summary groups ONLY by material name / thickness (never split by dimensions).
-    - Fits compactly on 1 A4 Landscape page for up to 16 items, with clean pagination beyond that.
     """
     inv_no = str(invoice_dict.get("invoice_no") or "INV-2026")
-    inv_date = str(invoice_dict.get("invoice_date") or "-")
+    inv_date = _fmt_date(invoice_dict.get("invoice_date") or "-")
     client_name = str(invoice_dict.get("client_name") or "-")
     driver_name = str(invoice_dict.get("driver_name") or "").strip()
     car_no = str(invoice_dict.get("car_no") or "").strip()
@@ -36,14 +40,18 @@ def generate_invoice_pdf(invoice_dict, output_path):
     tot_area = sum(float(it.get("area") or 0) for it in items)
     tot_amount = sum(float(it.get("total") or 0) for it in items)
     discount = float(invoice_dict.get("discount") or 0)
-    net_amount = float(invoice_dict.get("net_amount") if invoice_dict.get("net_amount") is not None else (tot_amount - discount))
+    net_amount = float(
+        invoice_dict.get("net_amount")
+        if invoice_dict.get("net_amount") is not None
+        else (tot_amount - discount)
+    )
 
     is_supplier = client_name.strip() == "عيسى"
     is_outside = "خارج الحساب" in status
     doc_title = "بيان توريد رخام وجرانيت" if is_supplier else "فاتورة مبيعات رخام وجرانيت"
     party_label = "المورد" if is_supplier else "العميل"
 
-    # Truck summary: group ONLY by material name / thickness & free flag (NEVER split by length/width)
+    # Truck summary: group ONLY by material name / thickness & free flag
     summary_groups = defaultdict(lambda: {"qty": 0.0, "area": 0.0, "price": 0.0, "total": 0.0, "is_free": False})
     for it in items:
         mat = (it.get("material_name") or "خامة").strip()
@@ -57,6 +65,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
             summary_groups[mat_key]["price"] = p
         summary_groups[mat_key]["total"] += float(it.get("total") or 0)
 
+    # Visual L -> R columns so Arabic reader reads R -> L: الخامة | الطاولات | الأمتار | السعر | الإجمالي
     summary_rows_html = ""
     for idx_g, (mat_name, g) in enumerate(summary_groups.items()):
         g_q_str = f"{g['qty']:,.0f}" if float(g["qty"]).is_integer() else f"{g['qty']:,.2f}"
@@ -64,11 +73,11 @@ def generate_invoice_pdf(invoice_dict, output_path):
         row_bg = "#fffbeb" if g["is_free"] else ("#ffffff" if idx_g % 2 == 0 else "#f8fafc")
         summary_rows_html += f"""
         <tr style="background:{row_bg};">
-            <td style="font-weight:800; color:#0f2942; text-align:right; padding-right:8px;">{_esc(mat_name)}</td>
-            <td style="font-weight:700;">{g_q_str}</td>
-            <td style="font-weight:700;">{g['area']:,.3f}</td>
-            <td style="color:#475569;">{p_str}</td>
             <td style="font-weight:900; color:#0f2942;">{g['total']:,.2f}</td>
+            <td style="color:#475569;">{p_str}</td>
+            <td style="font-weight:700;">{g['area']:,.3f}</td>
+            <td style="font-weight:700;">{g_q_str}</td>
+            <td style="font-weight:800; color:#0f2942; text-align:left; direction:rtl; padding-right:8px;">{_esc(mat_name)}</td>
         </tr>
         """
 
@@ -90,7 +99,6 @@ def generate_invoice_pdf(invoice_dict, output_path):
             padding: 0;
             color: #0f172a;
             line-height: 1.25;
-            direction: rtl;
         }}
         table {{
             border-collapse: collapse;
@@ -107,26 +115,28 @@ def generate_invoice_pdf(invoice_dict, output_path):
             vertical-align: middle;
         }}
         .brand-title {{
-            font-size: 15px;
+            font-size: 15.5px;
             font-weight: 900;
             color: #ffffff;
-            margin: 0;
+            text-align: left;
+            direction: rtl;
         }}
         .brand-sub {{
             font-size: 9.5px;
             color: #e8c47a;
             font-weight: 700;
             margin-top: 2px;
+            text-align: left;
+            direction: rtl;
         }}
         .inv-pill {{
             background-color: #193e60;
             border: 1px solid #c8943a;
             color: #ffffff;
-            padding: 5px 12px;
-            font-size: 11px;
+            padding: 4px 10px;
+            font-size: 10.5px;
             font-weight: 900;
-            text-align: center;
-            display: inline-block;
+            display: inline;
         }}
         .outside-badge {{
             background-color: #fef3c7;
@@ -135,6 +145,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
             padding: 2px 7px;
             font-size: 9px;
             font-weight: 900;
+            display: inline;
         }}
         .meta-table {{
             margin-bottom: 7px;
@@ -145,12 +156,13 @@ def generate_invoice_pdf(invoice_dict, output_path):
             padding: 4px 7px;
             font-size: 10px;
             text-align: center;
+            direction: rtl;
         }}
         .meta-lbl {{
             background-color: #f1f5f9;
             color: #334155;
             font-weight: 800;
-            width: 10%;
+            width: 9%;
         }}
         .meta-val {{
             background-color: #ffffff;
@@ -175,6 +187,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
             padding: 4.5px 3px;
             text-align: center;
             font-size: 9.5px;
+            direction: rtl;
         }}
         .items-table td {{
             border: 1px solid #cbd5e1;
@@ -212,8 +225,9 @@ def generate_invoice_pdf(invoice_dict, output_path):
             border-bottom: 2px solid #c8943a;
             font-weight: 900;
             font-size: 10px;
-            padding: 4px 8px;
-            text-align: right;
+            padding: 4.5px 8px;
+            text-align: left;
+            direction: rtl;
         }}
         .sum-sub th {{
             background-color: #eef3f8;
@@ -223,10 +237,11 @@ def generate_invoice_pdf(invoice_dict, output_path):
             padding: 3.5px 4px;
             font-size: 9px;
             text-align: center;
+            direction: rtl;
         }}
         .summary-table td {{
             border: 1px solid #cbd5e1;
-            padding: 3px 4px;
+            padding: 3.2px 4px;
             font-size: 9.5px;
             text-align: center;
         }}
@@ -247,28 +262,31 @@ def generate_invoice_pdf(invoice_dict, output_path):
             border-bottom: 2px solid #c8943a;
             font-weight: 900;
             font-size: 10px;
-            padding: 4px 8px;
+            padding: 4.5px 8px;
             text-align: center;
+            direction: rtl;
         }}
         .kpi-lbl {{
             background-color: #f8fafc;
             color: #334155;
-            font-weight: 700;
+            font-weight: 800;
             font-size: 9.5px;
-            padding: 4px 8px;
-            text-align: right;
+            padding: 4.5px 8px;
+            text-align: left;
+            direction: rtl;
             border-bottom: 1px solid #cbd5e1;
-            width: 54%;
+            width: 55%;
         }}
         .kpi-val {{
             background-color: #ffffff;
             color: #0f172a;
             font-weight: 900;
             font-size: 10.5px;
-            padding: 4px 8px;
+            padding: 4.5px 8px;
             text-align: center;
+            direction: ltr;
             border-bottom: 1px solid #cbd5e1;
-            width: 46%;
+            width: 45%;
         }}
         .kpi-grand-lbl {{
             background-color: #fbf3df;
@@ -276,7 +294,8 @@ def generate_invoice_pdf(invoice_dict, output_path):
             font-weight: 900;
             font-size: 10.5px;
             padding: 6px 8px;
-            text-align: right;
+            text-align: left;
+            direction: rtl;
             border-top: 1.5px solid #c8943a;
         }}
         .kpi-grand-val {{
@@ -286,60 +305,65 @@ def generate_invoice_pdf(invoice_dict, output_path):
             font-size: 13px;
             padding: 6px 8px;
             text-align: center;
+            direction: ltr;
             border-top: 1.5px solid #c8943a;
         }}
         .notes-footer {{
             margin-top: 6px;
-            padding: 4px 8px;
+            padding: 4.5px 10px;
             background-color: #f8fafc;
             border-right: 3px solid #c8943a;
             border-top: 1px solid #e2e8f0;
             border-bottom: 1px solid #e2e8f0;
             border-left: 1px solid #e2e8f0;
-            font-size: 9px;
+            font-size: 9.2px;
             color: #334155;
             font-weight: 700;
+            text-align: left;
+            direction: rtl;
         }}
     </style>
     """
 
     outside_html = '<span class="outside-badge">فاتورة منفصلة • خارج الحساب</span>' if is_outside else ""
 
+    # Visual L -> R: Left cell = Invoice Pill/Date, Right cell = Brand Title (RTL)
     header_banner = f"""
     <table class="brand-banner">
         <tr>
-            <td style="text-align:right; width:64%;">
-                <div class="brand-title">جلال للرخام والجرانيت — {_esc(doc_title)}</div>
-                <div class="brand-sub">بيان مقاسات وكميات معتمد • منظومة الإدارة والمحاسبة الشاملة</div>
-            </td>
-            <td style="text-align:left; width:36%;">
+            <td style="text-align:left; width:38%;">
+                <span class="inv-pill">{_esc(inv_date)} &nbsp;|&nbsp; {_esc(inv_no)}</span>
                 {outside_html}
-                <span class="inv-pill">{_esc(inv_no)} &nbsp;|&nbsp; {_esc(inv_date.replace("-", "/"))}</span>
+            </td>
+            <td style="text-align:left; direction:rtl; width:62%;">
+                <div class="brand-title">القرش للرخام والجرانيت — {_esc(doc_title)}</div>
+                <div class="brand-sub">بيان مقاسات وكميات معتمد • منظومة الإدارة والمحاسبة الشاملة</div>
             </td>
         </tr>
     </table>
     """
 
+    # Visual L -> R so Arabic reads R -> L: العميل -> رقم الفاتورة -> التاريخ -> المسؤول
     if has_driver:
         meta_html = f"""
         <table class="meta-table">
             <tr>
-                <td class="meta-lbl">{_esc(party_label)}</td>
-                <td class="meta-val meta-client" colspan="3">{_esc(client_name)}</td>
-                <td class="meta-lbl">رقم الفاتورة</td>
-                <td class="meta-val" style="color:#b91c1c;">{_esc(inv_no)}</td>
+                <td class="meta-val" style="width:13%; direction:ltr;">{_esc(inv_date)}</td>
                 <td class="meta-lbl">التاريخ</td>
-                <td class="meta-val">{_esc(inv_date)}</td>
+                <td class="meta-val" style="width:16%; color:#b91c1c;">{_esc(inv_no)}</td>
+                <td class="meta-lbl">رقم الفاتورة</td>
+                <td class="meta-val meta-client" colspan="3" style="width:40%;">{_esc(client_name)}</td>
+                <td class="meta-lbl">{_esc(party_label)}</td>
             </tr>
             <tr>
-                <td class="meta-lbl">السائق</td>
-                <td class="meta-val">{_esc(driver_name or "-")}</td>
-                <td class="meta-lbl">السيارة</td>
-                <td class="meta-val">{_esc(car_no or "-")}</td>
-                <td class="meta-lbl">التحميل</td>
-                <td class="meta-val">{_esc(loading_place or "-")}</td>
-                <td class="meta-lbl">المسؤول</td>
                 <td class="meta-val">{_esc(supervisor)}</td>
+                <td class="meta-lbl">المسؤول</td>
+                <td class="meta-val">{_esc(loading_place or "-")}</td>
+                <td class="meta-lbl">التحميل</td>
+                <td class="meta-val">{_esc(car_no or "-")}</td>
+                <td class="meta-lbl">السيارة</td>
+                <td class="meta-val">{_esc(driver_name or "-")}</td>
+                <td class="meta-lbl">السائق</td>
             </tr>
         </table>
         """
@@ -347,31 +371,33 @@ def generate_invoice_pdf(invoice_dict, output_path):
         meta_html = f"""
         <table class="meta-table">
             <tr>
-                <td class="meta-lbl">{_esc(party_label)}</td>
-                <td class="meta-val meta-client" style="width:28%;">{_esc(client_name)}</td>
-                <td class="meta-lbl">رقم الفاتورة</td>
-                <td class="meta-val" style="width:16%; color:#b91c1c;">{_esc(inv_no)}</td>
-                <td class="meta-lbl">التاريخ</td>
-                <td class="meta-val" style="width:14%;">{_esc(inv_date)}</td>
+                <td class="meta-val" style="width:15%;">{_esc(supervisor)}</td>
                 <td class="meta-lbl">المسؤول</td>
-                <td class="meta-val" style="width:14%;">{_esc(supervisor)}</td>
+                <td class="meta-val" style="width:14%; direction:ltr;">{_esc(inv_date)}</td>
+                <td class="meta-lbl">التاريخ</td>
+                <td class="meta-val" style="width:16%; color:#b91c1c;">{_esc(inv_no)}</td>
+                <td class="meta-lbl">رقم الفاتورة</td>
+                <td class="meta-val meta-client" style="width:27%;">{_esc(client_name)}</td>
+                <td class="meta-lbl">{_esc(party_label)}</td>
             </tr>
         </table>
         """
 
+    # Visual L -> R columns so Arabic reads R -> L:
+    # رقم الطرد (R) -> كود/بلوك -> نوع الخامة -> العدد -> الطول -> العرض -> المسطح -> السعر -> الإجمالي -> ملاحظات (L)
     table_header = """
     <thead>
         <tr>
-            <th style="width:7%;">رقم الطرد</th>
-            <th style="width:8%;">كود / بلوك</th>
-            <th style="width:23%;">نوع الخامة والصنف</th>
-            <th style="width:7%;">العدد</th>
-            <th style="width:7%;">الطول</th>
-            <th style="width:7%;">العرض</th>
-            <th style="width:11%;">المسطح (م²)</th>
-            <th style="width:9%;">السعر (ج)</th>
-            <th style="width:12%;">الإجمالي (ج)</th>
             <th style="width:9%;">ملاحظات</th>
+            <th style="width:12%;">الإجمالي (ج)</th>
+            <th style="width:9%;">السعر (ج)</th>
+            <th style="width:11%;">المسطح (م²)</th>
+            <th style="width:7%;">العرض</th>
+            <th style="width:7%;">الطول</th>
+            <th style="width:7%;">العدد</th>
+            <th style="width:23%;">نوع الخامة والصنف</th>
+            <th style="width:8%;">كود / بلوك</th>
+            <th style="width:7%;">رقم الطرد</th>
         </tr>
     </thead>
     """
@@ -393,16 +419,16 @@ def generate_invoice_pdf(invoice_dict, output_path):
 
         return f"""
         <tr style="background-color:{bg};">
-            <td style="color:#475569;">{_esc(pkg)}</td>
-            <td style="color:#475569;">{_esc(blk)}</td>
-            <td style="font-weight:800; color:#0f2942; text-align:right; padding-right:6px;">{_esc(mat)}</td>
-            <td style="font-weight:800;">{q_str}</td>
-            <td>{l:.2f}</td>
-            <td>{w:.2f}</td>
-            <td style="font-weight:800; color:#1e3a5f;">{ar:,.3f}</td>
-            <td>{p:,.2f}</td>
-            <td style="font-weight:900; color:#0f2942;">{tot:,.2f}</td>
             <td style="font-size:8.5px; color:#64748b;">{_esc(note_str)}</td>
+            <td style="font-weight:900; color:#0f2942;">{tot:,.2f}</td>
+            <td>{p:,.2f}</td>
+            <td style="font-weight:800; color:#1e3a5f;">{ar:,.3f}</td>
+            <td>{w:.2f}</td>
+            <td>{l:.2f}</td>
+            <td style="font-weight:800;">{q_str}</td>
+            <td style="font-weight:800; color:#0f2942; text-align:left; direction:rtl; padding-right:7px;">{_esc(mat)}</td>
+            <td style="color:#475569;">{_esc(blk)}</td>
+            <td style="color:#475569;">{_esc(pkg)}</td>
         </tr>
         """
 
@@ -410,54 +436,55 @@ def generate_invoice_pdf(invoice_dict, output_path):
     if discount > 0:
         discount_row = f"""
         <tr>
+            <td class="kpi-val" style="color:#047857;">- {discount:,.2f} EGP</td>
             <td class="kpi-lbl">الخصم الممنوح:</td>
-            <td class="kpi-val" style="color:#047857;">- {discount:,.2f} ج</td>
         </tr>
         """
 
+    # Visual L -> R: Left = خلاصة الفاتورة, Right = ملخص الجرار والأصناف
     bottom_summary_html = f"""
     <table class="bottom-split">
         <tr>
-            <td style="width:62%; padding-left:10px;">
+            <td style="width:37%; padding-right:10px;">
+                <table class="kpi-card">
+                    <tr><th colspan="2" class="kpi-hdr">خلاصة الفاتورة المعتمدة</th></tr>
+                    <tr>
+                        <td class="kpi-val">{tot_q_str}</td>
+                        <td class="kpi-lbl">إجمالي العدد (طاولة / قطعة):</td>
+                    </tr>
+                    <tr>
+                        <td class="kpi-val">{tot_area:,.3f} m²</td>
+                        <td class="kpi-lbl">إجمالي المسطح:</td>
+                    </tr>
+                    {discount_row}
+                    <tr>
+                        <td class="kpi-grand-val">{net_amount:,.2f} ج.م</td>
+                        <td class="kpi-grand-lbl">صافي الإجمالي المستحق:</td>
+                    </tr>
+                </table>
+            </td>
+            <td style="width:63%;">
                 <table class="summary-table">
                     <thead>
                         <tr><th colspan="5" class="sum-title">ملخص الجرار والأصناف (مجمع حسب الخامة)</th></tr>
                         <tr class="sum-sub">
-                            <th style="width:32%;">الخامة والبيان</th>
-                            <th style="width:14%;">الطاولات</th>
-                            <th style="width:18%;">الأمتار (م²)</th>
-                            <th style="width:15%;">السعر</th>
                             <th style="width:21%;">الإجمالي (ج)</th>
+                            <th style="width:15%;">السعر</th>
+                            <th style="width:18%;">الأمتار (م²)</th>
+                            <th style="width:14%;">الطاولات</th>
+                            <th style="width:32%;">الخامة والبيان</th>
                         </tr>
                     </thead>
                     <tbody>
                         {summary_rows_html}
                         <tr class="sum-tot">
-                            <td style="text-align:right; padding-right:8px;">الإجمالي الكلي</td>
-                            <td>{tot_q_str}</td>
-                            <td>{tot_area:,.3f}</td>
+                            <td>{net_amount:,.2f}</td>
                             <td>—</td>
-                            <td>{net_amount:,.2f} ج</td>
+                            <td>{tot_area:,.3f}</td>
+                            <td>{tot_q_str}</td>
+                            <td style="text-align:left; direction:rtl; padding-right:8px;">الإجمالي الكلي</td>
                         </tr>
                     </tbody>
-                </table>
-            </td>
-            <td style="width:38%;">
-                <table class="kpi-card">
-                    <tr><th colspan="2" class="kpi-hdr">خلاصة الفاتورة المعتمدة</th></tr>
-                    <tr>
-                        <td class="kpi-lbl">إجمالي العدد (طاولة / قطعة):</td>
-                        <td class="kpi-val">{tot_q_str}</td>
-                    </tr>
-                    <tr>
-                        <td class="kpi-lbl">إجمالي المسطح:</td>
-                        <td class="kpi-val">{tot_area:,.3f} م²</td>
-                    </tr>
-                    {discount_row}
-                    <tr>
-                        <td class="kpi-grand-lbl">صافي الإجمالي المستحق:</td>
-                        <td class="kpi-grand-val">{net_amount:,.2f} ج</td>
-                    </tr>
                 </table>
             </td>
         </tr>
@@ -468,28 +495,32 @@ def generate_invoice_pdf(invoice_dict, output_path):
     if general_notes and general_notes not in ("-", "حساب الحاج صلاح جديد"):
         notes_html = f'<div class="notes-footer">ملاحظات: {_esc(general_notes)}</div>'
 
+    total_row_html = f"""
+    <tr class="items-total-row">
+        <td>ج.م</td>
+        <td style="font-size:11.5px;">{net_amount:,.2f}</td>
+        <td>—</td>
+        <td>{tot_area:,.3f}</td>
+        <td colspan="2">—</td>
+        <td>{tot_q_str}</td>
+        <td colspan="3" style="text-align:left; direction:rtl; padding-right:8px;">إجمالي الفاتورة ({len(items)} بنود)</td>
+    </tr>
+    """
+
     doc = pymupdf.open()
     rect = pymupdf.Rect(18, 16, 824, 579)
 
     if len(items) <= 16:
         rows_str = "".join(render_row(it, i) for i, it in enumerate(items))
         page_html = f"""
-        <!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8">{css_head}</head><body>
+        <!DOCTYPE html><html lang="ar"><head><meta charset="utf-8">{css_head}</head><body>
         {header_banner}
         {meta_html}
         <table class="items-table">
             {table_header}
             <tbody>
                 {rows_str}
-                <tr class="items-total-row">
-                    <td colspan="3" style="text-align:right; padding-right:8px;">إجمالي الفاتورة ({len(items)} بنود)</td>
-                    <td>{tot_q_str}</td>
-                    <td colspan="2">—</td>
-                    <td>{tot_area:,.3f}</td>
-                    <td>—</td>
-                    <td style="font-size:11.5px;">{net_amount:,.2f}</td>
-                    <td>ج.م</td>
-                </tr>
+                {total_row_html}
             </tbody>
         </table>
         {bottom_summary_html}
@@ -499,8 +530,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
         page = doc.new_page(width=842, height=595)
         page.insert_htmlbox(rect, page_html)
     else:
-        chunks = []
-        chunks.append(items[:18])
+        chunks = [items[:18]]
         rem = items[18:]
         while rem:
             chunks.append(rem[:21])
@@ -518,11 +548,11 @@ def generate_invoice_pdf(invoice_dict, output_path):
                 header_part = f"""
                 <table class="brand-banner">
                     <tr>
-                        <td style="text-align:right; font-weight:900; font-size:12px;">
-                            جلال للرخام والجرانيت — {_esc(inv_no)} ({_esc(client_name)}) • استكمال البنود
-                        </td>
                         <td style="text-align:left; font-size:10px; color:#e8c47a; font-weight:800;">
                             صفحة {p_idx} من {total_pages}
+                        </td>
+                        <td style="text-align:left; direction:rtl; font-weight:900; font-size:12px;">
+                            القرش للرخام والجرانيت — {_esc(inv_no)} ({_esc(client_name)}) • استكمال البنود
                         </td>
                     </tr>
                 </table>
@@ -530,15 +560,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
 
             if is_last:
                 bottom_part = f"""
-                <tr class="items-total-row">
-                    <td colspan="3" style="text-align:right; padding-right:8px;">إجمالي الفاتورة ({len(items)} بنود)</td>
-                    <td>{tot_q_str}</td>
-                    <td colspan="2">—</td>
-                    <td>{tot_area:,.3f}</td>
-                    <td>—</td>
-                    <td style="font-size:11.5px;">{net_amount:,.2f}</td>
-                    <td>ج.م</td>
-                </tr>
+                {total_row_html}
                 </tbody></table>
                 {bottom_summary_html}
                 {notes_html}
@@ -552,7 +574,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
                 """
 
             page_html = f"""
-            <!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8">{css_head}</head><body>
+            <!DOCTYPE html><html lang="ar"><head><meta charset="utf-8">{css_head}</head><body>
             {header_part}
             <table class="items-table">
                 {table_header}
