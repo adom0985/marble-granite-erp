@@ -1,822 +1,1081 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>حساب الحاج صلاح — الفواتير وكشف الحساب</title>
-    <link rel="stylesheet" href="/static/style.css">
-    <link rel="stylesheet" href="/static/overhaul.css?v=3">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        .free-row td {
-            background-color: #fef9c3 !important;
-        }
-        .btn-whatsapp {
-            background: #25d366 !important;
-            color: #fff !important;
-            font-weight: 800;
-        }
-        .btn-whatsapp:hover {
-            background: #1eb854 !important;
-        }
-        .gallery-item {
-            display: inline-block;
-            margin: 6px;
-            padding: 6px;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            background: #fff;
-            text-align: center;
-        }
-        .gallery-item img {
-            width: 140px;
-            height: 110px;
-            object-fit: cover;
-            border-radius: 6px;
-            display: block;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>منظومة جلال للرخام والجرانيت | نظام الإدارة والمحاسبة الشامل</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/static/style.css?v=overhaul-5">
+  <link rel="stylesheet" href="/static/overhaul.css?v=overhaul-5">
 </head>
 <body>
 
-    <!-- ================= FULLSCREEN SECURITY LOCK SCREEN ================= -->
-    <div id="login-overlay" style="display:flex; position:fixed; top:0; left:0; width:100vw; height:100vh; background:linear-gradient(135deg, #0f172a 0%, #1e293b 100%); z-index:999999; justify-content:center; align-items:center; padding:1.25rem; font-family:'Cairo', sans-serif;">
-        <div style="background:#ffffff; border-radius:18px; padding:2.5rem 2rem; width:100%; max-width:430px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.6); text-align:center;">
-            <div style="background:#eff6ff; width:75px; height:75px; border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto 1.25rem auto;">
-                <i class="fa-solid fa-shield-halved" style="font-size:2.2rem; color:#2563eb;"></i>
-            </div>
-            <h2 style="font-size:1.45rem; font-weight:900; color:#1e293b; margin:0 0 0.5rem 0;">منظومة الرخام والجرانيت</h2>
-            <p style="font-size:0.88rem; color:#64748b; margin:0 0 1.5rem 0; font-weight:600;">منطقة محمية ومشفرة - يتطلب تسجيل الدخول</p>
-
-            <form id="login-form" onsubmit="handleLoginSubmit(event)" style="text-align:right;">
-                <div style="margin-bottom:1.2rem;">
-                    <label style="display:block; font-size:0.85rem; font-weight:700; color:#334155; margin-bottom:6px;">
-                        <i class="fa-solid fa-user" style="color:#2563eb; margin-left:4px;"></i> اسم المستخدم
-                    </label>
-                    <input type="text" id="login-username" class="form-control" placeholder="اسم المستخدم (admin)" required autocomplete="username" style="width:100%; padding:10px 12px; font-size:0.95rem; border:1px solid #cbd5e1; border-radius:8px;">
-                </div>
-
-                <div style="margin-bottom:1.2rem;">
-                    <label style="display:block; font-size:0.85rem; font-weight:700; color:#334155; margin-bottom:6px;">
-                        <i class="fa-solid fa-lock" style="color:#2563eb; margin-left:4px;"></i> كلمة المرور
-                    </label>
-                    <input type="password" id="login-password" class="form-control" placeholder="••••••••" required autocomplete="current-password" style="width:100%; padding:10px 12px; font-size:0.95rem; border:1px solid #cbd5e1; border-radius:8px;">
-                </div>
-
-                <div id="login-error-msg" style="display:none; background:#fee2e2; color:#b91c1c; padding:8px 12px; border-radius:6px; font-size:0.85rem; font-weight:700; margin-bottom:1.2rem; text-align:center;">
-                    اسم المستخدم أو كلمة المرور غير صحيحة!
-                </div>
-
-                <button type="submit" id="login-submit-btn" class="btn btn-primary" style="width:100%; padding:12px; font-size:1rem; font-weight:800; border-radius:8px; display:flex; justify-content:center; align-items:center; gap:8px;">
-                    <i class="fa-solid fa-right-to-bracket"></i> دخول آمن إلى النظام
-                </button>
-            </form>
-
-            <div style="margin-top:1.5rem; font-size:0.75rem; color:#94a3b8; font-weight:600; display:flex; align-items:center; justify-content:center; gap:6px;">
-                <i class="fa-solid fa-lock"></i> نظام التحقق السحابي المشفر 2026
-            </div>
+  <!-- ==================== 0. LOGIN GATE ==================== -->
+  <div id="login-overlay" class="login-overlay">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="login-logo-badge">
+          <i class="fa-solid fa-gem"></i>
         </div>
+        <h2>منظومة جلال للرخام والجرانيت</h2>
+        <p>بوابة الإدارة المالية والمحاسبية المعتمدة</p>
+      </div>
+
+      <div id="login-error-msg" class="login-error-banner"></div>
+
+      <form id="login-form" onsubmit="handleLoginSubmit(event)">
+        <div class="form-group">
+          <label class="form-label" for="login-username">اسم المستخدم</label>
+          <input type="text" id="login-username" class="form-control" required placeholder="أدخل اسم المستخدم" autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="login-password">كلمة المرور</label>
+          <input type="password" id="login-password" class="form-control" required placeholder="••••••••" autocomplete="current-password">
+        </div>
+        <button type="submit" id="login-submit-btn" class="btn btn-primary btn-lg btn-block">
+          <i class="fa-solid fa-right-to-bracket"></i> تسجيل الدخول للنظام
+        </button>
+      </form>
+
+      <div class="login-footer-note">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span>اتصال آمن ومحمي • جميع الحسابات محفوظة بدقة 100%</span>
+      </div>
     </div>
+  </div>
 
-    <!-- ================= MAIN APP WRAPPER (LOCKED UNTIL LOGIN) ================= -->
-    <div id="app-wrapper" style="display:none;">
+  <!-- Global Autocomplete Datalists -->
+  <datalist id="materials-datalist"></datalist>
+  <datalist id="clients-datalist"></datalist>
 
+  <!-- ==================== MAIN APPLICATION SHELL ==================== -->
+  <div id="app-wrapper" style="display: none;">
+    <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="toggleMobileSidebar(false)"></div>
 
-    <!-- Datalists for Autocomplete -->
-    <datalist id="materials-datalist"></datalist>
-    <datalist id="clients-datalist"></datalist>
-
-    <!-- Navigation Header -->
-    <header class="navbar">
-        <div class="navbar-content">
-            <div class="brand-title">
-                <i class="fa-solid fa-gem" style="color: #f59e0b;"></i>
-                <span>نظام فواتير ومستودع ملفات الرخام والجرانيت</span>
-                <span class="brand-badge">خالي أحمد جلال 2026</span>
-            </div>
-            <nav class="nav-tabs">
-                <button class="nav-tab-btn active" data-tab="dashboard-pane">
-                    <i class="fa-solid fa-chart-pie"></i> لوحة التحكم
-                </button>
-                <button class="nav-tab-btn" data-tab="new-invoice-pane">
-                    <i class="fa-solid fa-file-invoice"></i> الفاتورة (الاسطنبة الرسمية)
-                </button>
-                <button class="nav-tab-btn" data-tab="archive-pane">
-                    <i class="fa-solid fa-folder-open"></i> أرشيف الفواتير
-                </button>
-                <button class="nav-tab-btn" data-tab="clients-pane">
-                    <i class="fa-solid fa-users"></i> حسابات العملاء
-                </button>
-                <button class="nav-tab-btn" data-tab="repository-pane">
-                    <i class="fa-solid fa-boxes-stacked"></i> مستودع الملفات والشغل
-                </button>
-
-            </nav>
-            <div style="display:flex; align-items:center; gap:0.75rem; margin-right:auto;">
-                <span class="badge" style="background:#e0f2fe; color:#0369a1; font-weight:800; padding:5px 12px; border-radius:12px; font-size:0.82rem;">
-                    <i class="fa-solid fa-user-shield"></i> <span id="nav-username">admin</span>
-                </span>
-                <button class="btn btn-outline" onclick="handleLogout()" style="background:#fee2e2; color:#991b1b; border:1px solid #f87171; font-size:0.82rem; font-weight:800; padding:5px 12px; border-radius:8px; cursor:pointer;" title="تسجيل الخروج الآمن (مهم لو في سايبر أو جهاز مشترك)">
-                    <i class="fa-solid fa-arrow-right-from-bracket"></i> خروج آمن
-                </button>
-            </div>
+    <div class="app-shell">
+      <!-- ==================== SIDEBAR NAVIGATION ==================== -->
+      <aside id="sidebar" class="sidebar no-print">
+        <div class="sidebar-brand">
+          <div class="brand-mark"><i class="fa-solid fa-cubes-stacked"></i></div>
+          <div class="brand-text">
+            <h1>جلال للرخام والجرانيت</h1>
+            <span>النظام المحاسبي المتكامل</span>
+          </div>
         </div>
-    </header>
 
-    <main class="main-wrapper">
+        <nav class="sidebar-nav" aria-label="القائمة الرئيسية">
+          <div class="nav-section-label">الأقسام الرئيسية</div>
 
-        <!-- ==================== 1. DASHBOARD PANE ==================== -->
-        <section id="dashboard-pane" class="tab-pane">
+          <button type="button" class="nav-tab-btn active" data-tab="dashboard-pane">
+            <i class="fa-solid fa-chart-pie"></i>
+            <span>لوحة التحكم</span>
+          </button>
+
+          <button type="button" class="nav-tab-btn" data-tab="new-invoice-pane">
+            <i class="fa-solid fa-file-invoice-dollar"></i>
+            <span>الفاتورة الرسمية</span>
+          </button>
+
+          <button type="button" class="nav-tab-btn" data-tab="archive-pane">
+            <i class="fa-solid fa-folder-open"></i>
+            <span>أرشيف الفواتير</span>
+          </button>
+
+          <button type="button" class="nav-tab-btn" data-tab="clients-pane">
+            <i class="fa-solid fa-users-rectangle"></i>
+            <span>حسابات العملاء والموردين</span>
+          </button>
+
+          <div class="nav-section-label">الملفات والأسعار</div>
+
+          <button type="button" class="nav-tab-btn" data-tab="repository-pane">
+            <i class="fa-solid fa-hard-drive"></i>
+            <span>مستودع الملفات والشغل</span>
+          </button>
+
+          <button type="button" class="nav-tab-btn" data-tab="prices-pane">
+            <i class="fa-solid fa-tags"></i>
+            <span>قائمة الأسعار والخامات</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-quick-actions">
+          <button type="button" class="btn btn-gold btn-block" onclick="openQuickNewInvoice()">
+            <i class="fa-solid fa-plus"></i> إنشاء فاتورة جديدة
+          </button>
+          <button type="button" class="btn btn-success btn-block" onclick="openAddPaymentModal()">
+            <i class="fa-solid fa-hand-holding-dollar"></i> تسجيل دفعة / واصل
+          </button>
+        </div>
+
+        <div class="sidebar-user">
+          <div class="user-profile-pill">
+            <div class="user-avatar"><i class="fa-solid fa-user-shield"></i></div>
+            <div class="user-meta">
+              <strong id="nav-username">admin</strong>
+              <small>الإدارة المالية</small>
+            </div>
+          </div>
+          <button type="button" class="btn-logout-icon" onclick="handleLogout()" title="تسجيل الخروج">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </button>
+        </div>
+      </aside>
+
+      <!-- ==================== MAIN CONTENT SHELL ==================== -->
+      <div class="content-shell">
+        <!-- Executive Command Bar -->
+        <header class="topbar no-print">
+          <div class="topbar-right">
+            <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="فتح القائمة">
+              <i class="fa-solid fa-bars"></i>
+            </button>
+            <div class="topbar-title-group">
+              <h2 id="topbar-page-title">لوحة التحكم التنفيذية</h2>
+              <p id="topbar-page-subtitle">ملخص حي ودقيق لجميع الحسابات والفواتير والمدفوعات</p>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="refreshCurrentView()" title="تحديث البيانات">
+              <i class="fa-solid fa-rotate"></i>
+              <span class="hide-mobile">تحديث</span>
+            </button>
+            <button type="button" class="btn btn-success btn-sm" onclick="openAddPaymentModal()">
+              <i class="fa-solid fa-plus-circle"></i>
+              <span>تسجيل دفعة</span>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openQuickNewInvoice()">
+              <i class="fa-solid fa-file-circle-plus"></i>
+              <span>فاتورة جديدة</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- ==================== TAB PANES CONTAINER ==================== -->
+        <main class="main-wrapper">
+
+          <!-- ==================== 1. DASHBOARD PANE ==================== -->
+          <section id="dashboard-pane" class="tab-pane">
+            <!-- Hero Header -->
+            <div class="dashboard-hero">
+              <div class="hero-text">
+                <div class="hero-eyebrow">
+                  <i class="fa-solid fa-circle-check"></i>
+                  <span id="hero-date-label">نظام محاسبي محدث لحظياً من قاعدة البيانات</span>
+                </div>
+                <h1>أهلاً بك في منظومة جلال للرخام والجرانيت</h1>
+                <p>متابعة لحظية للفواتير، الدفعات، كشوف الحسابات PDF، ومستودع الشغل بدقة كاملة.</p>
+              </div>
+              <div class="hero-actions">
+                <button type="button" class="btn btn-gold" onclick="showClientStatement('الحاج صلاح')">
+                  <i class="fa-solid fa-star"></i> حساب الحاج صلاح
+                </button>
+                <a id="hero-hs-pdf-btn" class="btn btn-hero-light" href="/api/clients/%D8%A7%D9%84%D8%AD%D8%A7%D8%AC%20%D8%B5%D9%84%D8%A7%D8%AD/statement/pdf" target="_blank">
+                  <i class="fa-solid fa-file-pdf"></i> كشف الحاج صلاح PDF
+                </a>
+                <button type="button" class="btn btn-hero-light" onclick="openAddPaymentModal()">
+                  <i class="fa-solid fa-money-bill-transfer"></i> تسجيل دفعة
+                </button>
+              </div>
+            </div>
+
+            <!-- Primary KPI Cards -->
             <div class="stats-grid">
-                <div class="stat-card blue">
-                    <div class="stat-info">
-                        <h4>إجمالي المبيعات والفواتير</h4>
-                        <div class="stat-val" id="stat-sales">0 ج.م</div>
-                        <div class="stat-sub">فواتير التوريدات والتصدير</div>
-                    </div>
-                    <div class="stat-icon"><i class="fa-solid fa-money-bill-wave" style="color:#3b82f6;"></i></div>
+              <div class="stat-card tone-primary">
+                <div class="stat-card-top">
+                  <span class="stat-label">إجمالي الفواتير النشطة</span>
+                  <div class="stat-icon"><i class="fa-solid fa-file-invoice-dollar"></i></div>
                 </div>
+                <div id="stat-sales" class="stat-value">0.00 ج.م</div>
+                <div class="stat-sub">
+                  <i class="fa-solid fa-receipt"></i>
+                  <span><strong id="stat-inv-count">0</strong> فاتورة معتمدة ضمن الحسابات</span>
+                </div>
+              </div>
 
-                <div class="stat-card red">
-                    <div class="stat-info">
-                        <h4>المتبقي والديون لنا عند العملاء</h4>
-                        <div class="stat-val" id="stat-receivables" style="color:#dc2626;">0 ج.م</div>
-                        <div class="stat-sub">مستحقات واجبة التحصيل</div>
-                    </div>
-                    <div class="stat-icon"><i class="fa-solid fa-scale-unbalanced" style="color:#ef4444;"></i></div>
+              <div class="stat-card tone-success">
+                <div class="stat-card-top">
+                  <span class="stat-label">إجمالي المحصل (الواصل)</span>
+                  <div class="stat-icon"><i class="fa-solid fa-circle-dollar-to-slot"></i></div>
                 </div>
+                <div id="stat-paid" class="stat-value">0.00 ج.م</div>
+                <div class="stat-sub">
+                  <i class="fa-solid fa-check-double"></i>
+                  <span>مسجل ومخصوم تلقائياً من الأرصدة</span>
+                </div>
+              </div>
 
-                <div class="stat-card green">
-                    <div class="stat-info">
-                        <h4>إجمالي التحصيلات النقدية</h4>
-                        <div class="stat-val" id="stat-paid" style="color:#16a34a;">0 ج.م</div>
-                        <div class="stat-sub">سداد كاش وتحويلات ودينار</div>
-                    </div>
-                    <div class="stat-icon"><i class="fa-solid fa-circle-check" style="color:#10b981;"></i></div>
+              <div class="stat-card tone-danger">
+                <div class="stat-card-top">
+                  <span class="stat-label">صافي الأرصدة المستحقة</span>
+                  <div class="stat-icon"><i class="fa-solid fa-scale-balanced"></i></div>
                 </div>
+                <div id="stat-receivables" class="stat-value">0.00 ج.م</div>
+                <div class="stat-sub">
+                  <i class="fa-solid fa-clock"></i>
+                  <span id="stat-outside-note">مطابق تماماً لكشوف الحسابات</span>
+                </div>
+              </div>
 
-                <div class="stat-card amber">
-                    <div class="stat-info">
-                        <h4>إجمالي كمية المسطحات</h4>
-                        <div class="stat-val" id="stat-area">0 م٢</div>
-                        <div class="stat-sub">مسطحات تم توريدها وتحميلها</div>
-                    </div>
-                    <div class="stat-icon"><i class="fa-solid fa-ruler-combined" style="color:#f59e0b;"></i></div>
+              <div class="stat-card tone-gold">
+                <div class="stat-card-top">
+                  <span class="stat-label">إجمالي المسطحات والقطع</span>
+                  <div class="stat-icon"><i class="fa-solid fa-ruler-combined"></i></div>
                 </div>
-
-                <div class="stat-card purple">
-                    <div class="stat-info">
-                        <h4>إجمالي عدد القطع</h4>
-                        <div class="stat-val" id="stat-pieces">0 قطعة</div>
-                        <div class="stat-sub">طاولات وترابيع وشرائح</div>
-                    </div>
-                    <div class="stat-icon"><i class="fa-solid fa-cubes" style="color:#8b5cf6;"></i></div>
+                <div id="stat-area" class="stat-value">0.00 م²</div>
+                <div class="stat-sub">
+                  <i class="fa-solid fa-layer-group"></i>
+                  <span>إجمالي الطاولات/القطع: <strong id="stat-pieces">0</strong></span>
                 </div>
-
-                <div class="stat-card blue">
-                    <div class="stat-info">
-                        <h4>مصاريف الشغل والأوناش</h4>
-                        <div class="stat-val" id="stat-expenses">0 ج.م</div>
-                        <div class="stat-sub">نقل وونش وإكراميات وتعتيق</div>
-                    </div>
-                    <div class="stat-icon"><i class="fa-solid fa-truck-ramp-box" style="color:#6366f1;"></i></div>
-                </div>
+              </div>
             </div>
 
-            <!-- ==================== THE BIG FOUR MASTER ACCOUNTS ==================== -->
-            <div class="card-box" style="margin-bottom: 1.5rem; background:#f8fafc; border: 2px solid #3b82f6; border-radius:12px; padding:1.25rem;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
-                    <div>
-                        <h3 style="font-weight:900; color:#1e3a8a; font-size:1.3rem; margin:0 0 4px 0;">
-                            <i class="fa-solid fa-crown" style="color:#eab308;"></i> بوابة الحسابات وملفات الشغل الرئيسية (الأربعة الكبار)
-                        </h3>
-                        <span style="font-size:0.88rem; color:#64748b; font-weight:600;">الحسابات الأساسية التي طلبتها في الواجهة الرئيسية - وباقي العملاء متاحون بالقوائم في أي وقت</span>
-                    </div>
-                    <span class="badge badge-blue" style="font-size:0.85rem; padding:6px 12px; font-weight:800;">النسخة المطورة 2026</span>
-                </div>
-
-                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:1rem;">
-                    <!-- 1. الحاج صلاح -->
-                    <div style="background: linear-gradient(135deg, #1e3a8a, #2563eb); color:#fff; border-radius:10px; padding:1.2rem; box-shadow:0 4px 6px rgba(0,0,0,0.1);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="background:#fef08a; color:#854d0e; font-size:0.75rem; font-weight:800; padding:2px 8px; border-radius:12px;">عميل رئيسي</span>
-                            <i class="fa-solid fa-crown" style="color:#fde047;"></i>
-                        </div>
-                        <h4 style="margin:10px 0 4px 0; font-size:1.2rem; font-weight:900;">ملف الحاج صلاح</h4>
-                        <p style="font-size:0.82rem; opacity:0.9; margin-bottom:12px;">11 فاتورة نشطة معتمدة وسجل واصل والمتبقي</p>
-                        <div style="display:flex; flex-direction:column; gap:6px;">
-                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                                <button class="btn btn-warning" style="flex:1; padding:6px; font-size:0.82rem; font-weight:800;" onclick="showClientStatement('الحاج صلاح')">👁️ فتح الحساب</button>
-                                <a href="/api/clients/الحاج صلاح/statement/pdf" class="btn btn-danger" style="background:#dc2626; color:#fff; border:none; padding:6px 8px; font-size:0.82rem; font-weight:800; display:inline-flex; align-items:center; gap:4px; text-decoration:none;" download><i class="fa-solid fa-file-pdf"></i> 📄 PDF كشف</a>
-                                <a href="/api/special-files/الحاج صلاح/download" class="btn btn-outline" style="background:#fff; color:#1e3a8a; padding:6px 8px; font-size:0.82rem; font-weight:800;" download>📥 إكسيل</a>
-                            </div>
-                            <button class="btn btn-outline" style="background:rgba(255,255,255,0.15); color:#fff; border:1px solid rgba(255,255,255,0.4); padding:4px; font-size:0.8rem;" onclick="startNewInvoiceForClient('الحاج صلاح')">➕ عمل فاتورة جديدة له</button>
-                        </div>
-                    </div>
-
-                    <!-- 2. أحمد رضا -->
-                    <div style="background: linear-gradient(135deg, #0f766e, #0d9488); color:#fff; border-radius:10px; padding:1.2rem; box-shadow:0 4px 6px rgba(0,0,0,0.1);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="background:#ccfbf1; color:#0f766e; font-size:0.75rem; font-weight:800; padding:2px 8px; border-radius:12px;">عميل رئيسي</span>
-                            <i class="fa-solid fa-gem" style="color:#a7f3d0;"></i>
-                        </div>
-                        <h4 style="margin:10px 0 4px 0; font-size:1.2rem; font-weight:900;">ملف أحمد رضا</h4>
-                        <p style="font-size:0.82rem; opacity:0.9; margin-bottom:12px;">26 فاتورة مسجلة وصافي القديم ودفعات علي السيوفي</p>
-                        <div style="display:flex; flex-direction:column; gap:6px;">
-                            <div style="display:flex; gap:6px;">
-                                <button class="btn btn-warning" style="flex:1; padding:6px; font-size:0.82rem; font-weight:800;" onclick="showClientStatement('أحمد رضا')">👁️ فتح الحساب</button>
-                                <a href="/api/special-files/أحمد رضا/download" class="btn btn-outline" style="background:#fff; color:#0f766e; padding:6px 8px; font-size:0.82rem; font-weight:800;" download>📥 إكسيل مطور</a>
-                            </div>
-                            <button class="btn btn-outline" style="background:rgba(255,255,255,0.15); color:#fff; border:1px solid rgba(255,255,255,0.4); padding:4px; font-size:0.8rem;" onclick="startNewInvoiceForClient('أحمد رضا')">➕ عمل فاتورة جديدة له</button>
-                        </div>
-                    </div>
-
-                    <!-- 3. أدهم -->
-                    <div style="background: linear-gradient(135deg, #7c2d12, #c2410c); color:#fff; border-radius:10px; padding:1.2rem; box-shadow:0 4px 6px rgba(0,0,0,0.1);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="background:#ffedd5; color:#9a3412; font-size:0.75rem; font-weight:800; padding:2px 8px; border-radius:12px;">توريد وشحنات</span>
-                            <i class="fa-solid fa-truck-fast" style="color:#fed7aa;"></i>
-                        </div>
-                        <h4 style="margin:10px 0 4px 0; font-size:1.2rem; font-weight:900;">ملف أدهم الشامل</h4>
-                        <p style="font-size:0.82rem; opacity:0.9; margin-bottom:12px;">شحنات 1-9 وإجمالي أمتار الخامات وورشة عرب مساعد</p>
-                        <div style="display:flex; flex-direction:column; gap:6px;">
-                            <div style="display:flex; gap:6px;">
-                                <button class="btn btn-warning" style="flex:1; padding:6px; font-size:0.82rem; font-weight:800;" onclick="showClientStatement('أدهم')">👁️ فتح الحساب</button>
-                                <a href="/api/special-files/أدهم/download" class="btn btn-outline" style="background:#fff; color:#7c2d12; padding:6px 8px; font-size:0.82rem; font-weight:800;" download>📥 إكسيل مطور</a>
-                            </div>
-                            <button class="btn btn-outline" style="background:rgba(255,255,255,0.15); color:#fff; border:1px solid rgba(255,255,255,0.4); padding:4px; font-size:0.8rem;" onclick="startNewInvoiceForClient('أدهم')">➕ عمل فاتورة جديدة له</button>
-                        </div>
-                    </div>
-
-                    <!-- 4. صديق جعفر -->
-                    <div style="background: linear-gradient(135deg, #4c1d95, #6d28d9); color:#fff; border-radius:10px; padding:1.2rem; box-shadow:0 4px 6px rgba(0,0,0,0.1);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="background:#f3e8ff; color:#6b21a8; font-size:0.75rem; font-weight:800; padding:2px 8px; border-radius:12px;">عميل رئيسي</span>
-                            <i class="fa-solid fa-scale-balanced" style="color:#d8b4fe;"></i>
-                        </div>
-                        <h4 style="margin:10px 0 4px 0; font-size:1.2rem; font-weight:900;">ملف صديق جعفر</h4>
-                        <p style="font-size:0.82rem; opacity:0.9; margin-bottom:12px;">فواتير 1-5 وحساب قديم وإجمالي الدفعات الواصلة</p>
-                        <div style="display:flex; flex-direction:column; gap:6px;">
-                            <div style="display:flex; gap:6px;">
-                                <button class="btn btn-warning" style="flex:1; padding:6px; font-size:0.82rem; font-weight:800;" onclick="showClientStatement('صديق جعفر')">👁️ فتح الحساب</button>
-                                <a href="/api/special-files/صديق جعفر/download" class="btn btn-outline" style="background:#fff; color:#4c1d95; padding:6px 8px; font-size:0.82rem; font-weight:800;" download>📥 إكسيل مطور</a>
-                            </div>
-                            <button class="btn btn-outline" style="background:rgba(255,255,255,0.15); color:#fff; border:1px solid rgba(255,255,255,0.4); padding:4px; font-size:0.8rem;" onclick="startNewInvoiceForClient('صديق جعفر')">➕ عمل فاتورة جديدة له</button>
-                        </div>
-                    </div>
-
-                    <!-- 5. عيسى -->
-                    <div style="background: linear-gradient(135deg, #065f46, #059669); color:#fff; border-radius:10px; padding:1.2rem; box-shadow:0 4px 6px rgba(0,0,0,0.1);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="background:#d1fae5; color:#065f46; font-size:0.75rem; font-weight:800; padding:2px 8px; border-radius:12px;">مورد رخام</span>
-                            <i class="fa-solid fa-layer-group" style="color:#a7f3d0;"></i>
-                        </div>
-                        <h4 style="margin:10px 0 4px 0; font-size:1.2rem; font-weight:900;">ملف عيسى</h4>
-                        <p style="font-size:0.82rem; opacity:0.9; margin-bottom:12px;">بيان 1180 وسيلفيا طرد 38 وواصل 40 ألف والباقي له</p>
-                        <div style="display:flex; flex-direction:column; gap:6px;">
-                            <div style="display:flex; gap:6px;">
-                                <button class="btn btn-warning" style="flex:1; padding:6px; font-size:0.82rem; font-weight:800;" onclick="showClientStatement('عيسى')">👁️ فتح الحساب</button>
-                                <a href="/api/special-files/عيسى/download" class="btn btn-outline" style="background:#fff; color:#065f46; padding:6px 8px; font-size:0.82rem; font-weight:800;" download>📥 إكسيل مطور</a>
-                            </div>
-                            <button class="btn btn-outline" style="background:rgba(255,255,255,0.15); color:#fff; border:1px solid rgba(255,255,255,0.4); padding:4px; font-size:0.8rem;" onclick="startNewInvoiceForClient('عيسى')">➕ عمل فاتورة جديدة له</button>
-                        </div>
-                    </div>
-                </div>
+            <!-- Secondary Operational Strip -->
+            <div class="kpi-mini-strip">
+              <div class="mini-metric">
+                <span class="mini-metric-label"><i class="fa-solid fa-users text-primary"></i> الحسابات المسجلة</span>
+                <span id="stat-clients-count" class="mini-metric-val">0</span>
+              </div>
+              <div class="mini-metric">
+                <span class="mini-metric-label"><i class="fa-solid fa-folder-tree text-primary"></i> ملفات الشغل على الجهاز</span>
+                <span id="stat-disk-files" class="mini-metric-val">0</span>
+              </div>
+              <div class="mini-metric">
+                <span class="mini-metric-label"><i class="fa-solid fa-wallet text-muted"></i> المصاريف المسجلة</span>
+                <span id="stat-expenses" class="mini-metric-val">0.00 ج.م</span>
+              </div>
+              <div class="mini-metric">
+                <span class="mini-metric-label"><i class="fa-solid fa-shield-check text-success"></i> حالة البيانات</span>
+                <span class="badge badge-success"><i class="fa-solid fa-check"></i> مطابقة 100%</span>
+              </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
-                <div class="card-box">
-                    <div class="box-header">
-                        <div class="box-title"><i class="fa-solid fa-clock-rotate-left"></i> أحدث الفواتير المسجلة</div>
-                        <button class="btn btn-outline" onclick="document.querySelector('[data-tab=\'archive-pane\']').click()">عرض الكل</button>
-                    </div>
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>رقم الفاتورة</th>
-                                <th>التاريخ</th>
-                                <th>العميل</th>
-                                <th>الكمية</th>
-                                <th>الإجمالي</th>
-                                <th>إجراءات</th>
-                            </tr>
-                        </thead>
-                        <tbody id="recent-invoices-tbody"></tbody>
-                    </table>
-                </div>
-
-                <div class="card-box">
-                    <div class="box-header">
-                        <div class="box-title"><i class="fa-solid fa-fire"></i> أكثر الخامات مبيعاً وتوريداً</div>
-                    </div>
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>اسم الخامة</th>
-                                <th>عدد القطع</th>
-                                <th>إجمالي المسطح</th>
-                                <th>إجمالي القيمة</th>
-                            </tr>
-                        </thead>
-                        <tbody id="top-materials-tbody"></tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-
-
-        <!-- ==================== 2. NEW INVOICE PANE (الاسطنبة المطابقة 100%) ==================== -->
-        <section id="new-invoice-pane" class="tab-pane" style="display:none;">
-            
-            <div class="card-box no-print" style="margin-bottom:1rem; padding: 1rem;">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
-                    <div style="display:flex; gap:0.5rem; align-items:center;">
-                        <span style="font-weight:800; font-size:1.15rem; color:#1e3a8a;">
-                            <i class="fa-solid fa-stamp"></i> اسطنبة الفاتورة الرسمية (شغل الجرارات والتحميل والتصدير)
-                        </span>
-                    </div>
-                    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                        <button type="button" class="btn btn-amber" onclick="openSmartOrderModal()">
-                            <i class="fa-solid fa-wand-magic-sparkles"></i> 🤖 كتابة أمر سريع
-                        </button>
-                        <button type="button" class="btn btn-primary" onclick="addRowToInvoice()">
-                            <i class="fa-solid fa-plus"></i> إضافة سطر بند
-                        </button>
-                        <button type="button" id="btn-save-invoice" class="btn btn-success" onclick="saveCurrentInvoice()">
-                            <i class="fa-solid fa-floppy-disk"></i> حفظ الفاتورة في النظام
-                        </button>
-                        <button type="button" id="btn-send-whatsapp" class="btn btn-whatsapp" style="display:none;" onclick="shareInvoiceWhatsApp()">
-                            <i class="fa-brands fa-whatsapp"></i> إرسال واتساب للعميل
-                        </button>
-                        <button type="button" id="btn-attach-photos" class="btn btn-primary" style="display:none; background:#7c3aed;" onclick="openAttachPhotosModal()">
-                            <i class="fa-solid fa-camera"></i> 📷 إرفاق صور البضاعة / الإيصالات
-                        </button>
-                        <button type="button" id="btn-export-excel-current" class="btn btn-success" style="display:none;" onclick="exportCurrentInvoiceExcel()">
-                            <i class="fa-solid fa-file-excel"></i> 📥 تصدير إكسيل
-                        </button>
-                        <button type="button" id="btn-export-pdf-current" class="btn btn-danger" style="display:none; background:#dc2626; color:#fff;" onclick="exportCurrentInvoicePDF()">
-                            <i class="fa-solid fa-file-pdf"></i> 📄 تصدير PDF منسق
-                        </button>
-                        <button type="button" class="btn btn-outline" onclick="window.print()">
-                            <i class="fa-solid fa-print"></i> طباعة A4
-                        </button>
-                        <button type="button" class="btn btn-amber" onclick="prefillSampleInvoice()">
-                            <i class="fa-solid fa-bolt"></i> ⚡ نموذج تجربة
-                        </button>
-                        <button type="button" class="btn btn-danger" onclick="clearInvoiceForm()">
-                            <i class="fa-solid fa-plus-circle"></i> فاتورة جديدة
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- The Official Invoice Sheet View -->
-            <div class="invoice-sheet-container" id="printable-invoice-sheet">
-                
-                <!-- Metadata Yellow Header Table -->
-                <table class="invoice-top-meta-table">
-                    <tr>
-                        <td style="width: 2%;"></td>
-                        <td class="cell-yellow">التاريخ</td>
-                        <td style="width: 18%;"><input type="date" id="meta-inv-date" class="meta-input"></td>
-                        <td class="cell-yellow">العميل</td>
-                        <td style="width: 28%;"><input type="text" list="clients-datalist" id="meta-client-name" class="meta-input" placeholder="اسم العميل (يمكنك اختيار أي عميل أو كتابة جديد)..."></td>
-                        <td style="width: 2%;"></td>
-                        <td class="cell-yellow">السائق</td>
-                        <td style="width: 22%;"><input type="text" id="meta-driver-name" class="meta-input" placeholder="اسم السائق ورقم الهاتف..."></td>
-                    </tr>
-                    <tr>
-                        <td style="width: 2%;"></td>
-                        <td class="cell-yellow">رقم السيارة / الكونتر</td>
-                        <td><input type="text" id="meta-car-no" class="meta-input" placeholder="رقم السيارة..."></td>
-                        <td class="cell-yellow">مكان التحميل</td>
-                        <td><input type="text" id="meta-loading-place" class="meta-input" placeholder="مكان التحميل / المصنع..."></td>
-                        <td style="width: 2%;"></td>
-                        <td class="cell-yellow">المشرف</td>
-                        <td><input type="text" id="meta-supervisor" class="meta-input" value="-"></td>
-                    </tr>
-                    <tr>
-                        <td style="width: 2%;"></td>
-                        <td class="cell-yellow">رقم الفاتوره</td>
-                        <td><input type="text" id="meta-inv-no" class="meta-input" style="color:#b91c1c; font-weight:800;"></td>
-                        <td class="cell-yellow">الدفعة المسددة</td>
-                        <td><input type="number" id="meta-paid" class="meta-input" value="0" placeholder="المدفوع كاش..."></td>
-                        <td style="width: 2%;"></td>
-                        <td class="cell-yellow">خصم / تسوية</td>
-                        <td><input type="number" id="meta-discount" class="meta-input" value="0"></td>
-                    </tr>
-                </table>
-
-                <!-- Main Items Table -->
-                <table class="invoice-grid-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 6%;">رقم<br>الطرد</th>
-                            <th style="width: 6%;">رقم البلوك</th>
-                            <th style="width: 24%;">نوع الخامه</th>
-                            <th style="width: 6%;">عدد</th>
-                            <th style="width: 6%;">طول</th>
-                            <th style="width: 6%;">عرض</th>
-                            <th style="width: 9%;">المسطح (م٢)</th>
-                            <th style="width: 8%;">السعر</th>
-                            <th style="width: 11%;">الإجمالي</th>
-                            <th style="width: 6%;">فري</th>
-                            <th style="width: 14%;">ملاحظات</th>
-                            <th class="no-print" style="width: 2%;">حذف</th>
-                        </tr>
-                    </thead>
-                    <tbody id="invoice-items-tbody">
-                        <!-- Populated by app.js -->
-                    </tbody>
-                    <tfoot>
-                        <!-- Exact Grand Total Row with Red Highlight -->
-                        <tr class="row-tot-red">
-                            <td colspan="3" style="text-align:center; font-size:1.1rem;">الإجمالي</td>
-                            <td id="lbl-total-pieces" style="font-size:1.15rem;">0</td>
-                            <td></td>
-                            <td></td>
-                            <td id="lbl-total-area" style="font-size:1.15rem;">0.000</td>
-                            <td></td>
-                            <td id="lbl-total-amount" style="font-size:1.2rem;">0.00</td>
-                            <td></td>
-                            <td></td>
-                            <td class="no-print"></td>
-                        </tr>
-                    </tfoot>
-                </table>
-
-                <div class="form-group no-print" style="margin-top:0.75rem;">
-                    <label>ملاحظات عامة على الفاتورة:</label>
-                    <input type="text" id="meta-notes" class="form-control" placeholder="أي ملاحظات تخص الحمولة أو النولون أو الحساب القديم...">
-                </div>
-
-                <!-- Truck Summary Table (ملخص الجرار التلقائي) -->
-                <div class="truck-summary-wrapper">
-                    <div style="text-align: center;">
-                        <span class="truck-summary-title">ملخص الجرار</span>
-                    </div>
-                    <table class="truck-table">
-                        <thead>
-                            <tr>
-                                <th style="width: 40%;">الخامه و البيان</th>
-                                <th style="width: 15%;">عدد الطاولات</th>
-                                <th style="width: 15%;">كمية الأمتار</th>
-                                <th style="width: 15%;">السعر</th>
-                                <th style="width: 15%;">الإجمالي</th>
-                            </tr>
-                        </thead>
-                        <tbody id="truck-summary-tbody">
-                            <!-- Populated automatically -->
-                        </tbody>
-                        <tfoot>
-                            <tr class="truck-total-row">
-                                <td>الإجمالي</td>
-                                <td id="sum-tot-qty">0</td>
-                                <td id="sum-tot-area">0.000</td>
-                                <td>-</td>
-                                <td id="sum-tot-amount">0.00</td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-
-                <!-- Attached Photos Gallery for this Invoice -->
-                <div id="invoice-attachments-section" style="display:none; margin-top:2rem; border-top:1px solid #cbd5e1; padding-top:1rem;">
-                    <h4 style="font-weight:800; color:#1e3a8a; margin-bottom:0.75rem;"><i class="fa-solid fa-images"></i> صور ومرفقات الفاتورة والبضاعة:</h4>
-                    <div id="invoice-attachments-gallery"></div>
-                </div>
-
-<!-- Signatures omitted as requested -->
-            </div>
-
-        </section>
-
-
-        <!-- ==================== 3. INVOICES ARCHIVE PANE (مع إمكانية التعديل في أي وقت) ==================== -->
-        <section id="archive-pane" class="tab-pane" style="display:none;">
+            <!-- Dynamic VIP Accounts Hub -->
             <div class="card-box">
+              <div class="box-header">
+                <div class="box-title">
+                  <i class="fa-solid fa-crown"></i>
+                  <span>الحسابات الرئيسية والعملاء المعتمدون (أرقام حية محدثة تلقائياً)</span>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('clients-pane')">
+                  <i class="fa-solid fa-arrow-left"></i> كل الحسابات
+                </button>
+              </div>
+              <div class="box-body">
+                <div id="vip-accounts-grid" class="vip-grid">
+                  <div class="empty-state">
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    جاري تحميل الحسابات...
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Recent Invoices & Top Materials -->
+            <div class="dashboard-split-grid">
+              <div class="card-box">
                 <div class="box-header">
-                    <div class="box-title"><i class="fa-solid fa-box-archive"></i> أرشيف وسجل الفواتير (اضغط على "تعديل" لتعديل أي فاتورة في أي وقت)</div>
-                    <div style="display:flex; gap:0.5rem;">
-                        <input type="text" id="archive-search" class="form-control" style="width:250px;" placeholder="بحث برقم الفاتورة أو العميل..." oninput="loadInvoicesArchive()">
-                        <button class="btn btn-primary" onclick="loadInvoicesArchive()"><i class="fa-solid fa-magnifying-glass"></i> بحث</button>
-                    </div>
+                  <div class="box-title">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                    <span>أحدث الفواتير المسجلة</span>
+                  </div>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('archive-pane')">
+                    عرض الأرشيف الكامل
+                  </button>
                 </div>
-                
-                <!-- Quick Filter Buttons (Newest first, single click) -->
-                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1rem; padding:0.5rem 0; border-bottom:1px solid #e2e8f0;">
-                    <button class="btn btn-outline" style="padding:5px 14px; font-size:0.85rem; font-weight:800;" onclick="filterArchiveByClient('')">🌟 جميع الفواتير</button>
-                    <button class="btn btn-outline" style="padding:5px 14px; font-size:0.85rem; font-weight:800; background:#fef08a; color:#854d0e; border-color:#eab308;" onclick="filterArchiveByClient('الحاج صلاح')">👑 الحاج صلاح</button>
-                    <button class="btn btn-outline" style="padding:5px 14px; font-size:0.85rem; font-weight:800; background:#ccfbf1; color:#0f766e; border-color:#14b8a6;" onclick="filterArchiveByClient('أحمد رضا')">📄 أحمد رضا</button>
-                    <button class="btn btn-outline" style="padding:5px 14px; font-size:0.85rem; font-weight:800; background:#f3e8ff; color:#6b21a8; border-color:#a855f7;" onclick="filterArchiveByClient('أدهم')">💼 ملف أدهم</button>
-                    <button class="btn btn-outline" style="padding:5px 14px; font-size:0.85rem; font-weight:800; background:#ffedd5; color:#9a3412; border-color:#f97316;" onclick="filterArchiveByClient('صديق جعفر')">🤝 صديق جعفر</button>
-                </div>
-                <table class="data-table">
-                    <thead>
+                <div class="box-body box-body-flush">
+                  <div class="table-responsive">
+                    <table class="data-table">
+                      <thead>
                         <tr>
-                            <th>رقم الفاتورة</th>
-                            <th>التاريخ</th>
-                            <th>العميل</th>
-                            <th>السائق والسيارة</th>
-                            <th>القطع</th>
-                            <th>المسطح</th>
-                            <th>الإجمالي</th>
-                            <th>المدفوع</th>
-                            <th>المتبقي</th>
-                            <th>إجراءات الفاتورة</th>
+                          <th>رقم الفاتورة</th>
+                          <th>العميل</th>
+                          <th>التاريخ</th>
+                          <th>الإجمالي</th>
+                          <th class="text-center">إجراءات</th>
                         </tr>
+                      </thead>
+                      <tbody id="recent-invoices-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card-box">
+                <div class="box-header">
+                  <div class="box-title">
+                    <i class="fa-solid fa-ranking-star"></i>
+                    <span>أكثر الخامات مبيعاً</span>
+                  </div>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('prices-pane')">
+                    الأسعار
+                  </button>
+                </div>
+                <div class="box-body box-body-flush">
+                  <div class="table-responsive">
+                    <table class="data-table">
+                      <thead>
+                        <tr>
+                          <th>الخامة</th>
+                          <th class="text-center">المسطح (م²)</th>
+                          <th class="text-left">الإيراد</th>
+                        </tr>
+                      </thead>
+                      <tbody id="top-materials-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 2. NEW / EDIT INVOICE PANE ==================== -->
+          <section id="new-invoice-pane" class="tab-pane" style="display: none;">
+            <!-- Edit mode notice -->
+            <div id="invoice-edit-banner" class="invoice-edit-banner no-print">
+              <div>
+                <i class="fa-solid fa-pen-to-square"></i>
+                <span id="invoice-edit-label">وضع تعديل فاتورة محفوظة</span>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" onclick="clearInvoiceForm()">
+                <i class="fa-solid fa-plus"></i> الخروج وإنشاء فاتورة جديدة
+              </button>
+            </div>
+
+            <!-- Sticky Action Toolbar -->
+            <div class="invoice-toolbar no-print">
+              <div class="invoice-toolbar-group">
+                <button type="button" id="btn-save-invoice" class="btn btn-primary" onclick="saveCurrentInvoice()">
+                  <i class="fa-solid fa-floppy-disk"></i> حفظ الفاتورة
+                </button>
+                <button type="button" class="btn btn-gold" onclick="addRowToInvoice()">
+                  <i class="fa-solid fa-plus"></i> إضافة سطر بند
+                </button>
+                <button type="button" class="btn btn-outline" onclick="openSmartOrderModal()">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> كتابة أمر سريع
+                </button>
+              </div>
+
+              <div class="invoice-toolbar-group">
+                <button type="button" id="btn-export-pdf-current" class="btn btn-danger-soft" style="display: none;" onclick="exportCurrentInvoicePDF()">
+                  <i class="fa-solid fa-file-pdf"></i> تصدير PDF
+                </button>
+                <button type="button" id="btn-export-excel-current" class="btn btn-success" style="display: none;" onclick="exportCurrentInvoiceExcel()">
+                  <i class="fa-solid fa-file-excel"></i> تصدير إكسيل
+                </button>
+                <button type="button" id="btn-send-whatsapp" class="btn btn-whatsapp" style="display: none;" onclick="shareInvoiceWhatsApp()">
+                  <i class="fa-brands fa-whatsapp"></i> واتساب
+                </button>
+                <button type="button" id="btn-attach-photos" class="btn btn-outline" style="display: none;" onclick="openAttachPhotosModal()">
+                  <i class="fa-solid fa-camera"></i> إرفاق صور
+                </button>
+                <button type="button" class="btn btn-outline" onclick="window.print()">
+                  <i class="fa-solid fa-print"></i> طباعة A4
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="prefillSampleInvoice()" title="تعبئة بيانات تجريبية">
+                  <i class="fa-solid fa-flask"></i> تجربة
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="clearInvoiceForm()" title="تفريغ الفاتورة">
+                  <i class="fa-solid fa-eraser"></i> جديد
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Summary Ribbon -->
+            <div class="invoice-live-ribbon no-print">
+              <div class="live-ribbon-item">
+                <span>إجمالي القطع / الطاولات</span>
+                <strong id="lbl-ribbon-pieces">0</strong>
+              </div>
+              <div class="live-ribbon-item">
+                <span>إجمالي المسطح (م²)</span>
+                <strong id="lbl-ribbon-area">0.000</strong>
+              </div>
+              <div class="live-ribbon-item accent-primary">
+                <span>صافي قيمة الفاتورة</span>
+                <strong id="lbl-net-amount">0.00 ج.م</strong>
+              </div>
+              <div class="live-ribbon-item">
+                <span>المدفوع / الواصل</span>
+                <strong id="lbl-ribbon-paid" class="text-success">0.00 ج.م</strong>
+              </div>
+              <div class="live-ribbon-item accent-danger">
+                <span>المتبقي من الفاتورة</span>
+                <strong id="lbl-remaining-amount">0.00 ج.م</strong>
+              </div>
+            </div>
+
+            <!-- Official Printable Sheet -->
+            <div id="printable-invoice-sheet" class="invoice-sheet-container">
+              <div class="sheet-header-banner">
+                <h2><i class="fa-solid fa-gem"></i> فاتورة مبيعات رخام وجرانيت</h2>
+                <span>جلال للرخام والجرانيت • الاسطنبة الرسمية</span>
+              </div>
+
+              <!-- Metadata Table -->
+              <div class="table-responsive">
+                <table class="invoice-top-meta-table">
+                  <tbody>
+                    <tr>
+                      <td class="meta-label-cell">التاريخ</td>
+                      <td class="meta-input-cell"><input type="date" id="meta-inv-date"></td>
+                      <td class="meta-label-cell">العميل</td>
+                      <td class="meta-input-cell"><input type="text" id="meta-client-name" list="clients-datalist" placeholder="اسم العميل..."></td>
+                      <td class="meta-label-cell">رقم الفاتورة</td>
+                      <td class="meta-input-cell"><input type="text" id="meta-inv-no" placeholder="مثال: فاتورة 3 / 12"></td>
+                    </tr>
+                    <tr>
+                      <td class="meta-label-cell">اسم السائق</td>
+                      <td class="meta-input-cell"><input type="text" id="meta-driver-name" placeholder="اختياري"></td>
+                      <td class="meta-label-cell">رقم السيارة</td>
+                      <td class="meta-input-cell"><input type="text" id="meta-car-no" placeholder="اختياري"></td>
+                      <td class="meta-label-cell">مكان التحميل</td>
+                      <td class="meta-input-cell"><input type="text" id="meta-loading-place" placeholder="مثال: شق الثعبان"></td>
+                    </tr>
+                    <tr>
+                      <td class="meta-label-cell">المسؤول</td>
+                      <td class="meta-input-cell"><input type="text" id="meta-supervisor" value="أحمد جلال"></td>
+                      <td class="meta-label-cell">الخصم (ج.م)</td>
+                      <td class="meta-input-cell"><input type="number" id="meta-discount" value="0" step="any" oninput="recalculateAll()"></td>
+                      <td class="meta-label-cell">المدفوع (ج.م)</td>
+                      <td class="meta-input-cell"><input type="number" id="meta-paid" value="0" step="any" oninput="recalculateAll()"></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Notes Bar -->
+              <div class="sheet-notes-row">
+                <label for="meta-notes"><i class="fa-regular fa-note-sticky"></i> ملاحظات الفاتورة:</label>
+                <input type="text" id="meta-notes" placeholder="اكتب أي ملاحظات إضافية على الفاتورة أو الشحنة...">
+              </div>
+
+              <!-- Items Grid -->
+              <div class="table-responsive">
+                <table class="invoice-grid-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 56px;">طرد</th>
+                      <th style="width: 68px;">بلوك</th>
+                      <th class="hdr-yellow" style="min-width: 170px;">الخامة / الصنف</th>
+                      <th style="width: 72px;">العدد</th>
+                      <th style="width: 76px;">الطول</th>
+                      <th style="width: 76px;">العرض</th>
+                      <th class="hdr-green" style="width: 96px;">المسطح (م²)</th>
+                      <th class="hdr-yellow" style="width: 92px;">السعر</th>
+                      <th class="hdr-green" style="width: 112px;">الإجمالي (ج)</th>
+                      <th class="no-print" style="width: 56px;">مجاني</th>
+                      <th style="min-width: 110px;">ملاحظات</th>
+                      <th class="no-print" style="width: 44px;">حذف</th>
+                    </tr>
+                  </thead>
+                  <tbody id="invoice-items-tbody"></tbody>
+                  <tfoot>
+                    <tr>
+                      <td colspan="3">الإجماليات النهائية للفاتورة</td>
+                      <td id="lbl-total-pieces" class="tabular-nums">0</td>
+                      <td colspan="2">—</td>
+                      <td id="lbl-total-area" class="tabular-nums">0.000</td>
+                      <td>—</td>
+                      <td id="lbl-total-amount" class="tabular-nums">0.00</td>
+                      <td colspan="3" class="no-print"></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              <!-- Live Truck Summary -->
+              <div class="truck-summary-wrapper">
+                <div class="truck-summary-title">
+                  <i class="fa-solid fa-truck-fast"></i>
+                  <span>ملخص الجرار التلقائي حسب الصنف</span>
+                </div>
+                <div class="table-responsive">
+                  <table class="truck-table">
+                    <thead>
+                      <tr>
+                        <th>الصنف / الخامة</th>
+                        <th>إجمالي العدد</th>
+                        <th>إجمالي المسطح (م²)</th>
+                        <th>إجمالي القيمة (ج.م)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="truck-summary-tbody"></tbody>
+                    <tfoot>
+                      <tr>
+                        <td>الإجمالي الكلي للجرار</td>
+                        <td id="sum-tot-qty" class="tabular-nums">0</td>
+                        <td id="sum-tot-area" class="tabular-nums">0.000</td>
+                        <td id="sum-tot-amount" class="tabular-nums">0.00</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Invoice Attachments Section -->
+            <div id="invoice-attachments-section" class="card-box attachments-card no-print" style="display: none;">
+              <div class="box-header">
+                <div class="box-title">
+                  <i class="fa-solid fa-images"></i>
+                  <span>الصور والمستندات المرفقة بالفاتورة</span>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" onclick="openAttachPhotosModal()">
+                  <i class="fa-solid fa-upload"></i> إضافة صورة
+                </button>
+              </div>
+              <div class="box-body">
+                <div id="invoice-attachments-gallery" class="gallery-grid"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 3. ARCHIVE PANE ==================== -->
+          <section id="archive-pane" class="tab-pane" style="display: none;">
+            <div class="card-box">
+              <div class="box-header">
+                <div class="box-title">
+                  <i class="fa-solid fa-folder-open"></i>
+                  <span>أرشيف الفواتير الكامل</span>
+                </div>
+                <div class="topbar-actions">
+                  <div class="search-input-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="archive-search" class="form-control" placeholder="ابحث برقم الفاتورة، العميل، السائق..." oninput="loadInvoicesArchive()">
+                  </div>
+                  <select id="archive-status-filter" class="form-control" style="width: auto;" onchange="loadInvoicesArchive()">
+                    <option value="">كل الحالات</option>
+                    <option value="active">النشطة فقط (داخل الحساب)</option>
+                    <option value="outside">خارج الحساب فقط</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Quick Client Filter Pills -->
+              <div class="filter-toolbar">
+                <div id="archive-client-pills" class="pill-group">
+                  <button type="button" class="filter-pill active" data-client="" onclick="filterArchiveByClient('')">الكل</button>
+                  <button type="button" class="filter-pill" data-client="الحاج صلاح" onclick="filterArchiveByClient('الحاج صلاح')">الحاج صلاح</button>
+                  <button type="button" class="filter-pill" data-client="عيسى" onclick="filterArchiveByClient('عيسى')">عيسى</button>
+                  <button type="button" class="filter-pill" data-client="صديق جعفر" onclick="filterArchiveByClient('صديق جعفر')">صديق جعفر</button>
+                  <button type="button" class="filter-pill" data-client="أحمد رضا" onclick="filterArchiveByClient('أحمد رضا')">أحمد رضا</button>
+                  <button type="button" class="filter-pill" data-client="أدهم" onclick="filterArchiveByClient('أدهم')">أدهم</button>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" onclick="openQuickNewInvoice()">
+                  <i class="fa-solid fa-plus"></i> فاتورة جديدة
+                </button>
+              </div>
+
+              <!-- Live Filtered Summary Strip -->
+              <div id="archive-summary-bar" class="summary-strip">
+                <span>عدد الفواتير الظاهرة: <strong id="archive-sum-count">0</strong></span>
+                <span>إجمالي المسطح: <strong id="archive-sum-area">0.00 م²</strong></span>
+                <span>إجمالي القيمة: <strong id="archive-sum-amount">0.00 ج.م</strong></span>
+              </div>
+
+              <div class="box-body box-body-flush">
+                <div class="table-responsive">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>رقم الفاتورة</th>
+                        <th>التاريخ</th>
+                        <th>العميل / المورد</th>
+                        <th>السائق / التحميل</th>
+                        <th class="text-center">القطع</th>
+                        <th class="text-center">المسطح (م²)</th>
+                        <th class="text-left">صافي الإجمالي</th>
+                        <th class="text-center">الحالة</th>
+                        <th class="text-center">إجراءات الفاتورة</th>
+                      </tr>
                     </thead>
                     <tbody id="archive-tbody"></tbody>
-                </table>
+                  </table>
+                </div>
+              </div>
             </div>
-        </section>
+          </section>
 
+          <!-- ==================== 4. CLIENTS & LEDGERS PANE ==================== -->
+          <section id="clients-pane" class="tab-pane" style="display: none;">
+            <!-- Live Aggregate Summary -->
+            <div class="clients-summary-grid">
+              <div class="stat-card tone-primary">
+                <div class="stat-card-top">
+                  <span class="stat-label">إجمالي الفواتير المعتمدة لكل الحسابات</span>
+                  <div class="stat-icon"><i class="fa-solid fa-file-invoice"></i></div>
+                </div>
+                <div id="clients-total-invoiced" class="stat-value">0.00 ج.م</div>
+              </div>
+              <div class="stat-card tone-success">
+                <div class="stat-card-top">
+                  <span class="stat-label">إجمالي الدفعات الواصلة</span>
+                  <div class="stat-icon"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+                </div>
+                <div id="clients-total-paid" class="stat-value">0.00 ج.م</div>
+              </div>
+              <div class="stat-card tone-danger">
+                <div class="stat-card-top">
+                  <span class="stat-label">صافي الأرصدة المتبقية</span>
+                  <div class="stat-icon"><i class="fa-solid fa-scale-balanced"></i></div>
+                </div>
+                <div id="clients-total-remaining" class="stat-value">0.00 ج.م</div>
+              </div>
+            </div>
 
-        <!-- ==================== 4. CLIENTS & LEDGER PANE ==================== -->
-        <section id="clients-pane" class="tab-pane" style="display:none;">
             <div class="card-box">
-                <div class="box-header">
-                    <div class="box-title"><i class="fa-solid fa-users"></i> دليل وحسابات العملاء (كشوف الحساب والديون)</div>
-                    <div style="display:flex; gap:0.5rem; align-items:center;">
-                        <select id="client-statement-select" class="form-control" style="width:320px;" onchange="showClientStatement(this.value)">
-                            <option value="">-- اختر عميل لعرض كشف الحساب --</option>
-                        </select>
-                        <button class="btn btn-success" onclick="openAddPaymentModal()"><i class="fa-solid fa-hand-holding-dollar"></i> تسجيل دفعة جديدة</button>
-                    </div>
+              <div class="box-header">
+                <div class="box-title">
+                  <i class="fa-solid fa-users-rectangle"></i>
+                  <span>كشوف حسابات العملاء والموردين (محدثة تلقائياً)</span>
                 </div>
-
-                <!-- VIP Master Cards for Salah, Reda, and Adham -->
-                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:1rem; margin-bottom:1.5rem;">
-                    <div style="background: linear-gradient(135deg, #1e3a8a, #3b82f6); color:#fff; border-radius:12px; padding:1.25rem; box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="background:#fef08a; color:#854d0e; font-size:0.75rem; font-weight:800; padding:3px 8px; border-radius:20px;">نسخة مطورة 2026</span>
-                            <i class="fa-solid fa-crown" style="color:#fde047; font-size:1.2rem;"></i>
-                        </div>
-                        <h3 style="margin:8px 0 4px 0; font-size:1.25rem;">ملف الحاج صلاح الشامل</h3>
-                        <p style="font-size:0.85rem; opacity:0.9; margin-bottom:12px;">11 فاتورة نشطة معتمدة وسجل الدفعات والمتبقي</p>
-                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                            <button class="btn btn-warning" style="flex:1; padding:6px; font-size:0.85rem; font-weight:700;" onclick="showClientStatement('الحاج صلاح')">👁️ عرض السجل</button>
-                            <a href="/api/clients/الحاج صلاح/statement/pdf" class="btn btn-danger" style="background:#dc2626; color:#fff; border:none; padding:6px 10px; font-size:0.85rem; font-weight:800; display:inline-flex; align-items:center; gap:4px; text-decoration:none;" download><i class="fa-solid fa-file-pdf"></i> 📄 PDF كشف</a>
-                            <a href="/api/special-files/الحاج صلاح/download" class="btn btn-outline" style="background:#fff; color:#1e3a8a; padding:6px 10px; font-size:0.85rem; font-weight:700;">📥 إكسيل</a>
-                        </div>
-                    </div>
-
-                    <div style="background: linear-gradient(135deg, #0f766e, #14b8a6); color:#fff; border-radius:12px; padding:1.25rem; box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="background:#ccfbf1; color:#0f766e; font-size:0.75rem; font-weight:800; padding:3px 8px; border-radius:20px;">نسخة مطورة 2026</span>
-                            <i class="fa-solid fa-gem" style="color:#a7f3d0; font-size:1.2rem;"></i>
-                        </div>
-                        <h3 style="margin:8px 0 4px 0; font-size:1.25rem;">ملف أحمد رضا الشامل</h3>
-                        <p style="font-size:0.85rem; opacity:0.9; margin-bottom:12px;">26 فاتورة مسجلة بالأسماء الأصلية ودفعات واصل</p>
-                        <div style="display:flex; gap:6px;">
-                            <button class="btn btn-warning" style="flex:1; padding:6px; font-size:0.85rem; font-weight:700;" onclick="showClientStatement('أحمد رضا')">👁️ عرض السجل</button>
-                            <a href="/api/special-files/أحمد رضا/download" class="btn btn-outline" style="background:#fff; color:#0f766e; padding:6px 10px; font-size:0.85rem; font-weight:700;">📥 إكسيل مطور</a>
-                        </div>
-                    </div>
-
-                    <div style="background: linear-gradient(135deg, #7c2d12, #ea580c); color:#fff; border-radius:12px; padding:1.25rem; box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <span style="background:#ffedd5; color:#9a3412; font-size:0.75rem; font-weight:800; padding:3px 8px; border-radius:20px;">نسخة مطورة 2026</span>
-                            <i class="fa-solid fa-truck-fast" style="color:#fed7aa; font-size:1.2rem;"></i>
-                        </div>
-                        <h3 style="margin:8px 0 4px 0; font-size:1.25rem;">ملف أدهم الشامل</h3>
-                        <p style="font-size:0.85rem; opacity:0.9; margin-bottom:12px;">شحنات 1-9 ومستودع أمتار الخامات وورشة عرب مساعد</p>
-                        <div style="display:flex; gap:6px;">
-                            <button class="btn btn-warning" style="flex:1; padding:6px; font-size:0.85rem; font-weight:700;" onclick="showClientStatement('أدهم')">👁️ عرض السجل</button>
-                            <a href="/api/special-files/أدهم/download" class="btn btn-outline" style="background:#fff; color:#7c2d12; padding:6px 10px; font-size:0.85rem; font-weight:700;">📥 إكسيل مطور</a>
-                        </div>
-                    </div>
+                <div class="topbar-actions">
+                  <div class="search-input-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="client-search-input" class="form-control" placeholder="ابحث باسم العميل..." oninput="filterClientsTable()">
+                  </div>
+                  <select id="client-statement-select" class="form-control" style="width: auto; min-width: 195px;" onchange="if(this.value) showClientStatement(this.value)">
+                    <option value="">فتح كشف حساب سريع...</option>
+                  </select>
+                  <button type="button" class="btn btn-success btn-sm" onclick="openAddPaymentModal()">
+                    <i class="fa-solid fa-plus-circle"></i> تسجيل دفعة
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="openAddClientModal()">
+                    <i class="fa-solid fa-user-plus"></i> عميل جديد
+                  </button>
                 </div>
+              </div>
 
-                <table class="data-table">
+              <div class="box-body box-body-flush">
+                <div class="table-responsive">
+                  <table class="data-table">
                     <thead>
-                        <tr>
-                            <th>اسم العميل</th>
-                            <th>رقم الهاتف</th>
-                            <th>العنوان</th>
-                            <th>رصيد سابق</th>
-                            <th>إجمالي المسحوبات</th>
-                            <th>إجمالي المسدد</th>
-                            <th>الرصيد الحالي المستحق</th>
-                            <th>كشوف الحسابات</th>
-                        </tr>
+                      <tr>
+                        <th>اسم العميل / المورد</th>
+                        <th class="text-center">الفواتير النشطة</th>
+                        <th class="text-center">إجمالي القطع</th>
+                        <th class="text-left">إجمالي الفواتير (ج.م)</th>
+                        <th class="text-left">إجمالي الواصل (ج.م)</th>
+                        <th class="text-left">صافي الرصيد المتبقي</th>
+                        <th class="text-center">الإجراءات وكشوف الحساب</th>
+                      </tr>
                     </thead>
                     <tbody id="clients-tbody"></tbody>
-                </table>
+                  </table>
+                </div>
+              </div>
             </div>
-        </section>
+          </section>
 
-
-        <!-- ==================== 5. REPOSITORY (مستودع الملفات والشغل الفعلي) ==================== -->
-        <section id="repository-pane" class="tab-pane" style="display:none;">
+          <!-- ==================== 5. REPOSITORY PANE ==================== -->
+          <section id="repository-pane" class="tab-pane" style="display: none;">
             <div class="card-box">
-                <div class="box-header">
-                    <div class="box-title">
-                        <i class="fa-solid fa-boxes-stacked" style="color:#2563eb;"></i>
-                        مستودع ملفات الشغل الحالية (I:\خالي أحمد جلال)
-                        <span class="brand-badge" id="repo-total-files">0 ملف</span>
-                        <span class="brand-badge" id="repo-total-folders" style="background:#3b82f6; color:#fff;">0 مجلد</span>
-                    </div>
-                    <div style="display:flex; gap:0.5rem;">
-                        <input type="text" id="repo-search-input" class="form-control" style="width:250px;" placeholder="بحث في المستودع..." oninput="filterRepoFiles()">
-                        <button class="btn btn-outline" onclick="loadRepository()"><i class="fa-solid fa-rotate"></i> تحديث المستودع</button>
-                    </div>
+              <div class="box-header">
+                <div class="box-title">
+                  <i class="fa-solid fa-hard-drive"></i>
+                  <span>مستودع ملفات الشغل والأرشيف الرقمي</span>
+                  <span class="badge badge-primary"><span id="repo-total-files">0</span> ملف</span>
+                  <span class="badge badge-slate"><span id="repo-total-folders">0</span> مجلد</span>
                 </div>
-
-                <!-- Folder Selector Pills -->
-                <div style="margin-bottom:1.25rem;">
-                    <div style="font-size:0.85rem; font-weight:700; color:#475569; margin-bottom:6px;">اختر مجلد العميل أو الشغل:</div>
-                    <div id="repo-folder-pills" style="display:flex; flex-wrap:wrap; gap:4px;"></div>
+                <div class="topbar-actions">
+                  <div class="search-input-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="repo-search-input" class="form-control" placeholder="ابحث في أسماء الملفات..." oninput="filterRepoFiles()">
+                  </div>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="loadRepository()">
+                    <i class="fa-solid fa-rotate"></i> تحديث
+                  </button>
                 </div>
+              </div>
 
-                <!-- Files Table -->
-                <table class="data-table">
+              <div class="filter-toolbar">
+                <div id="repo-folder-pills" class="pill-group"></div>
+              </div>
+
+              <div class="box-body box-body-flush">
+                <div class="table-responsive">
+                  <table class="data-table">
                     <thead>
-                        <tr>
-                            <th>اسم الملف في المستودع</th>
-                            <th>النوع</th>
-                            <th>الحجم</th>
-                            <th>تاريخ التعديل</th>
-                            <th>إجراءات المستودع</th>
-                        </tr>
+                      <tr>
+                        <th>اسم الملف</th>
+                        <th>المجلد</th>
+                        <th class="text-center">الحجم</th>
+                        <th class="text-center">آخر تعديل</th>
+                        <th class="text-center">معاينة وتحميل</th>
+                      </tr>
                     </thead>
                     <tbody id="repo-files-tbody"></tbody>
-                </table>
+                  </table>
+                </div>
+              </div>
             </div>
-        </section>
+          </section>
 
+          <!-- ==================== 6. PRICES & MATERIALS PANE ==================== -->
+          <section id="prices-pane" class="tab-pane" style="display: none;">
+            <div class="card-box">
+              <div class="box-header">
+                <div class="box-title">
+                  <i class="fa-solid fa-tags"></i>
+                  <span>إدارة الخامات وقائمة الأسعار الافتراضية</span>
+                </div>
+                <span class="badge badge-gold">تُستخدم تلقائياً في الإكمال التلقائي للفواتير</span>
+              </div>
 
-        <!-- ==================== 6. PRICES & MATERIALS MANAGEMENT PANE ==================== -->
+              <div class="box-body" style="border-bottom: 1px solid var(--border); background: var(--surface-subtle);">
+                <div class="prices-add-bar">
+                  <div>
+                    <label class="form-label" for="new-mat-name">اسم الخامة الجديد</label>
+                    <input type="text" id="new-mat-name" class="form-control" placeholder="مثال: سيلفيا منيا 3 سم">
+                  </div>
+                  <div>
+                    <label class="form-label" for="new-mat-thick">السماكة</label>
+                    <input type="text" id="new-mat-thick" class="form-control" placeholder="مثال: 3 سم" value="3 سم">
+                  </div>
+                  <div>
+                    <label class="form-label" for="new-mat-price">السعر الافتراضي (ج.م)</label>
+                    <input type="number" id="new-mat-price" class="form-control" placeholder="0" step="any">
+                  </div>
+                  <button type="button" class="btn btn-primary" onclick="addNewMaterial()">
+                    <i class="fa-solid fa-plus"></i> إضافة خامة
+                  </button>
+                </div>
+              </div>
+
+              <div class="box-body box-body-flush">
+                <div class="table-responsive">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>اسم الخامة</th>
+                        <th>السماكة</th>
+                        <th>السعر الافتراضي (ج.م)</th>
+                        <th>ملاحظات</th>
+                        <th class="text-center">حفظ التعديل</th>
+                      </tr>
+                    </thead>
+                    <tbody id="prices-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+
         </main>
-
-    <!-- ==================== MODALS ==================== -->
-
-    <!-- Repo Preview Modal (معاينة ملفات المستودع إكسيل و PDF) -->
-    <div id="repo-preview-modal" class="modal-overlay" style="display:none;">
-        <div class="modal-box" style="max-width:950px;">
-            <div class="modal-header">
-                <h3 id="preview-modal-title" style="font-weight:800; color:#1e3a8a;">معاينة ملف المستودع</h3>
-                <button class="btn btn-outline" onclick="closeModals()">✕</button>
-            </div>
-            <div id="preview-modal-content"></div>
-            <div style="margin-top:1.25rem; text-align:left;">
-                <button class="btn btn-primary" onclick="closeModals()">إغلاق المعاينة</button>
-            </div>
-        </div>
+      </div>
     </div>
 
-    <!-- Smart Order Text Parser Modal -->
-    <div id="smart-order-modal" class="modal-overlay" style="display:none;">
-        <div class="modal-box" style="max-width:700px;">
-            <div class="modal-header">
-                <h3 style="font-weight:800; color:#1e3a8a;"><i class="fa-solid fa-wand-magic-sparkles"></i> إدخال وتفكيك طلب سريع بالذكاء الاصطناعي</h3>
-                <button class="btn btn-outline" onclick="closeModals()">✕</button>
-            </div>
-            <p style="font-size:0.9rem; color:#64748b; margin-bottom:0.75rem;">
-                انسخ أو اكتب أو أملِ تفاصيل الحمولة والبنود بأي صيغة عامية أو مختصرة، وسيقوم النظام بتفكيكها إلى أسطر الفاتورة والمقاسات والأسعار والفري آلياً:
-            </p>
-            <div class="form-group">
-                <textarea id="smart-order-input" class="form-control" rows="6" placeholder="مثال:
-45 طاولة جندولا 2 سم مقاس 3.20 في 0.80 بسعر 355
-23 طاولة جندولا 3.20 في 0.75 بسعر 345
-2 طاولة جندولا 2.50 في 0.80 فري
-53 طاولة حلايب 2 سم 3.15 في 0.70 بسعر 450"></textarea>
-            </div>
-            <div style="text-align:left; margin-top:1.25rem;">
-                <button class="btn btn-outline" onclick="closeModals()">إلغاء</button>
-                <button class="btn btn-primary" onclick="processSmartOrderText()"><i class="fa-solid fa-bolt"></i> تفكيك وإدراج في الفاتورة فوراً</button>
-            </div>
+    <!-- ==================== MODAL 1: CLIENT STATEMENT ==================== -->
+    <div id="client-statement-modal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+      <div class="modal-box modal-xl">
+        <div class="modal-header">
+          <div>
+            <h3 id="stmt-client-title"><i class="fa-solid fa-file-invoice-dollar text-primary"></i> كشف حساب عميل</h3>
+            <small id="stmt-client-subtitle" class="text-muted"></small>
+          </div>
+          <button type="button" class="modal-close-btn" onclick="closeModals()" aria-label="إغلاق">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
         </div>
-    </div>
 
-    <!-- Attach Photos Modal -->
-    <div id="attach-modal" class="modal-overlay" style="display:none;">
-        <div class="modal-box">
-            <div class="modal-header">
-                <h3 style="font-weight:800;"><i class="fa-solid fa-camera"></i> إرفاق صورة للفاتورة / البضاعة / الإيصال</h3>
-                <button class="btn btn-outline" onclick="closeModals()">✕</button>
+        <div class="modal-body">
+          <!-- 3 Summary KPIs -->
+          <div class="stmt-kpi-grid">
+            <div class="stmt-kpi-card debit">
+              <span>إجمالي الفواتير المعتمدة (عليه)</span>
+              <strong id="stmt-debit">0.00 ج.م</strong>
             </div>
-            <div id="attach-inv-id-lbl" style="font-weight:700; color:#1e3a8a; margin-bottom:1rem;"></div>
-            <div class="form-group">
-                <label>اختر الصورة (صورة البلوكات / الحمولة / وصل أمانة / شيك):</label>
-                <input type="file" id="attach-file-input" class="form-control" accept="image/*">
+            <div class="stmt-kpi-card credit">
+              <span>إجمالي المبالغ المسددة (الواصل)</span>
+              <strong id="stmt-credit">0.00 ج.م</strong>
             </div>
-            <div class="form-group">
-                <label>وصف / تعليق على الصورة:</label>
-                <input type="text" id="attach-caption-input" class="form-control" placeholder="مثال: صورة الجرار بعد التعتيق / إيصال سداد كاش...">
+            <div class="stmt-kpi-card balance">
+              <span>صافي الرصيد المتبقي</span>
+              <strong id="stmt-balance">0.00 ج.م</strong>
             </div>
-            <div style="text-align:left; margin-top:1.25rem;">
-                <button class="btn btn-outline" onclick="closeModals()">إلغاء</button>
-                <button class="btn btn-success" onclick="uploadInvoicePhoto()"><i class="fa-solid fa-upload"></i> رفع وحفظ الصورة</button>
-            </div>
-        </div>
-    </div>
+          </div>
 
-    <!-- Client Statement Modal -->
-    <div id="client-statement-modal" class="modal-overlay" style="display:none;">
-        <div class="modal-box" style="max-width:900px;">
-            <div class="modal-header">
-                <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;">
-                    <h3 id="stmt-client-title" style="font-weight:800; color:#1e3a8a; margin:0;">كشف حساب العميل</h3>
-                    <a id="stmt-download-pdf-btn" href="#" class="btn btn-danger" style="display:none; font-weight:800; padding:4px 12px; font-size:0.85rem; background:#dc2626; color:#fff; border:none; text-decoration:none;" download><i class="fa-solid fa-file-pdf"></i> 📥 تحميل بيان الحساب المحدث (PDF)</a>
-                    <button type="button" class="btn btn-success" style="font-weight:800; padding:4px 12px; font-size:0.85rem;" onclick="openAddPaymentModal(currentStatementClient)"><i class="fa-solid fa-plus"></i> تسجيل دفعة / واصل</button>
-                    <a id="stmt-download-special-btn" href="#" class="btn btn-success" style="display:none; font-weight:700; padding:4px 12px; font-size:0.85rem;"><i class="fa-solid fa-file-excel"></i> 📥 إكسيل مطور (.xlsx)</a>
-                </div>
-                <button class="btn btn-outline" onclick="closeModals()">✕</button>
+          <!-- Ledger Filter Pills -->
+          <div class="stmt-filter-bar no-print">
+            <div id="stmt-filter-pills" class="pill-group">
+              <button type="button" class="filter-pill active" data-stmt-filter="all" onclick="setStatementFilter('all')">الكل (تسلسل زمني)</button>
+              <button type="button" class="filter-pill" data-stmt-filter="invoices" onclick="setStatementFilter('invoices')">الفواتير فقط</button>
+              <button type="button" class="filter-pill" data-stmt-filter="payments" onclick="setStatementFilter('payments')">الدفعات فقط</button>
             </div>
-            
-            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:1rem; margin-bottom:1.25rem;">
-                <div style="background:#f1f5f9; padding:0.75rem; border-radius:8px; text-align:center;">
-                    <div style="font-size:0.85rem; color:#64748b;">إجمالي المسحوبات (عليه)</div>
-                    <div id="stmt-debit" style="font-size:1.2rem; font-weight:800; color:#b91c1c;">0 ج.م</div>
-                </div>
-                <div style="background:#f1f5f9; padding:0.75rem; border-radius:8px; text-align:center;">
-                    <div style="font-size:0.85rem; color:#64748b;">إجمالي السدادات (له)</div>
-                    <div id="stmt-credit" style="font-size:1.2rem; font-weight:800; color:#15803d;">0 ج.م</div>
-                </div>
-                <div style="background:#eff6ff; padding:0.75rem; border-radius:8px; text-align:center;">
-                    <div style="font-size:0.85rem; color:#1e40af;">الرصيد الصافي المتبقي</div>
-                    <div id="stmt-balance" style="font-size:1.2rem; font-weight:900; color:#1e3a8a;">0 ج.م</div>
-                </div>
-            </div>
+            <button type="button" class="btn btn-success btn-sm" onclick="openAddPaymentModal(currentStatementClient)">
+              <i class="fa-solid fa-plus-circle"></i> تسجيل دفعة / واصل
+            </button>
+          </div>
 
-            <table class="data-table" style="font-size:0.88rem;">
-                <thead>
-                    <tr>
-                        <th>التاريخ</th>
-                        <th>النوع</th>
-                        <th>رقم المستند</th>
-                        <th>البيان التفصيلي</th>
-                        <th>مدين (عليه)</th>
-                        <th>دائن (له)</th>
-                        <th>الرصيد</th>
-                    </tr>
-                </thead>
-                <tbody id="stmt-tbody"></tbody>
+          <!-- Chronological Ledger Table -->
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>التاريخ</th>
+                  <th>النوع</th>
+                  <th>البيان / رقم الفاتورة</th>
+                  <th class="text-left">عليه (مدين)</th>
+                  <th class="text-left">له (واصل)</th>
+                  <th class="text-left">الرصيد التراكمي</th>
+                  <th class="text-center no-print">إجراء</th>
+                </tr>
+              </thead>
+              <tbody id="stmt-tbody"></tbody>
             </table>
+          </div>
 
-            <div style="margin-top:1.5rem; text-align:left;">
-                <button class="btn btn-outline" onclick="window.print()"><i class="fa-solid fa-print"></i> طباعة كشف الحساب</button>
-                <button class="btn btn-primary" onclick="closeModals()">إغلاق</button>
+          <!-- Outside Account Notice (Transparently displayed, NEVER added to balance) -->
+          <div id="stmt-outside-section" class="stmt-outside-box" style="display: none;">
+            <div class="stmt-outside-head">
+              <h4>
+                <i class="fa-solid fa-circle-info"></i>
+                <span>فواتير منفصلة خارج الحساب (مسجلة باسم العميل وغير مضافة على رصيده)</span>
+              </h4>
+              <span class="badge badge-warning">خارج الحساب</span>
             </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>رقم الفاتورة</th>
+                    <th>التاريخ</th>
+                    <th>المسطح / القطع</th>
+                    <th class="text-left">القيمة (منفصلة)</th>
+                    <th class="text-center no-print">عرض / PDF</th>
+                  </tr>
+                </thead>
+                <tbody id="stmt-outside-tbody"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
+
+        <div class="modal-footer no-print">
+          <div class="modal-footer-actions">
+            <a id="stmt-download-pdf-btn" href="#" target="_blank" class="btn btn-danger">
+              <i class="fa-solid fa-file-pdf"></i> تحميل كشف PDF (محدث تلقائياً)
+            </a>
+            <a id="stmt-download-special-btn" href="#" target="_blank" class="btn btn-success" style="display: none;">
+              <i class="fa-solid fa-file-excel"></i> تحميل شيت إكسيل
+            </a>
+            <button type="button" class="btn btn-outline" onclick="printClientStatement()">
+              <i class="fa-solid fa-print"></i> طباعة الكشف
+            </button>
+          </div>
+          <button type="button" class="btn btn-ghost" onclick="closeModals()">إغلاق</button>
+        </div>
+      </div>
     </div>
 
-    <!-- Add Payment Modal -->
-    <div id="payment-modal" class="modal-overlay" style="display:none;">
-        <div class="modal-box">
-            <div class="modal-header">
-                <h3 style="font-weight:800;"><i class="fa-solid fa-hand-holding-dollar"></i> تسجيل دفعة جديدة أو قديمة من عميل</h3>
-                <button class="btn btn-outline" onclick="closeModals()">✕</button>
-            </div>
-            <div class="form-group">
-                <label>اسم العميل:</label>
-                <input type="text" id="pay-client-name" list="clients-datalist" class="form-control">
-            </div>
-            <div class="form-group">
-                <label>تاريخ السداد (يمكنك اختيار أي تاريخ قديم أو جديد):</label>
-                <input type="date" id="pay-date" class="form-control">
-            </div>
-            <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:0.75rem;">
-                <div class="form-group">
-                    <label>المبلغ:</label>
-                    <input type="number" id="pay-amount" class="form-control" step="any">
-                </div>
-                <div class="form-group">
-                    <label>العملة:</label>
-                    <select id="pay-currency" class="form-control">
-                        <option value="EGP">جنيه مصري (EGP)</option>
-                        <option value="LYD">دينار ليبي (LYD)</option>
-                        <option value="USD">دولار (USD)</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>سعر الصرف:</label>
-                    <input type="number" id="pay-rate" class="form-control" value="1" step="any">
-                </div>
-            </div>
-            <div class="form-group">
-                <label>طريقة الدفع:</label>
-                <select id="pay-method" class="form-control">
-                    <option value="نقداً">نقداً (كاش)</option>
-                    <option value="تحويل بنكي">تحويل بنكي</option>
-                    <option value="شيك">شيك مصرفي</option>
-                    <option value="حوالة">حوالة خارجية</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label>ملاحظات:</label>
-                <input type="text" id="pay-notes" class="form-control" placeholder="رقم الشيك أو تفاصيل التحويل...">
-            </div>
-            <div style="text-align:left; margin-top:1.25rem;">
-                <button class="btn btn-outline" onclick="closeModals()">إلغاء</button>
-                <button id="submit-payment-btn" class="btn btn-success" onclick="submitPayment()">حفظ الدفعة وتحديث الحسابات</button>
-            </div>
+    <!-- ==================== MODAL 2: RECORD PAYMENT ==================== -->
+    <div id="payment-modal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+      <div class="modal-box">
+        <div class="modal-header">
+          <h3><i class="fa-solid fa-hand-holding-dollar text-success"></i> تسجيل دفعة / واصل (جديد أو بتاريخ قديم)</h3>
+          <button type="button" class="modal-close-btn" onclick="closeModals()" aria-label="إغلاق">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
         </div>
+
+        <div class="modal-body">
+          <div class="payment-hint-box">
+            <i class="fa-solid fa-bolt"></i>
+            <span>بمجرد الحفظ، تظهر الدفعة تلقائياً في كشف الحساب والـ PDF وملف الإكسيل واللوحة الرئيسية مرتبة حسب التاريخ.</span>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="pay-client-name">اسم العميل / المورد *</label>
+              <input type="text" id="pay-client-name" class="form-control" list="clients-datalist" placeholder="اختر أو اكتب الاسم...">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pay-date">تاريخ الدفعة * (يدعم التواريخ القديمة)</label>
+              <input type="date" id="pay-date" class="form-control">
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label class="form-label" for="pay-amount">المبلغ *</label>
+              <input type="number" id="pay-amount" class="form-control" step="any" placeholder="مثال: 5200" oninput="updatePaymentEgpPreview()">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pay-currency">العملة</label>
+              <select id="pay-currency" class="form-control" onchange="onPaymentCurrencyChange()">
+                <option value="EGP">جنيه مصري (EGP)</option>
+                <option value="LYD">دينار ليبي (LYD)</option>
+                <option value="USD">دولار (USD)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pay-rate">سعر الصرف</label>
+              <input type="number" id="pay-rate" class="form-control" value="1" step="any" oninput="updatePaymentEgpPreview()">
+            </div>
+          </div>
+
+          <div id="pay-egp-preview" class="payment-egp-preview" style="display: none;">
+            <span>القيمة المعادلة بالجنيه المصري:</span>
+            <strong id="pay-egp-value">0.00 ج.م</strong>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="pay-method">طريقة السداد</label>
+              <select id="pay-method" class="form-control">
+                <option value="نقداً">نقداً</option>
+                <option value="تحويل بنكي">تحويل بنكي</option>
+                <option value="شيك">شيك</option>
+                <option value="حوالة">حوالة</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pay-notes">ملاحظات الدفعة</label>
+              <input type="text" id="pay-notes" class="form-control" placeholder="مثال: دفعة نقدية / تحويل إنستاباي...">
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeModals()">إلغاء</button>
+          <button type="button" id="submit-payment-btn" class="btn btn-success" onclick="submitPayment()">
+            <i class="fa-solid fa-check"></i> حفظ الدفعة وتحديث الحساب تلقائياً
+          </button>
+        </div>
+      </div>
     </div>
 
-    <!-- Partner Expense Modal -->
-    </div> <!-- End app-wrapper -->
-    <script src="/static/app.js?v=overhaul-4"></script>
+    <!-- ==================== MODAL 3: ADD NEW CLIENT ==================== -->
+    <div id="add-client-modal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+      <div class="modal-box modal-sm">
+        <div class="modal-header">
+          <h3><i class="fa-solid fa-user-plus text-primary"></i> إضافة عميل / مورد جديد</h3>
+          <button type="button" class="modal-close-btn" onclick="closeModals()" aria-label="إغلاق">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="new-client-name">الاسم *</label>
+            <input type="text" id="new-client-name" class="form-control" placeholder="اسم العميل أو المورد...">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="new-client-phone">رقم الهاتف / واتساب</label>
+            <input type="text" id="new-client-phone" class="form-control" placeholder="01xxxxxxxxx">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="new-client-address">العنوان / المدينة</label>
+            <input type="text" id="new-client-address" class="form-control" placeholder="اختياري">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="new-client-notes">ملاحظات</label>
+            <input type="text" id="new-client-notes" class="form-control" placeholder="اختياري">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeModals()">إلغاء</button>
+          <button type="button" id="submit-new-client-btn" class="btn btn-primary" onclick="submitNewClient()">
+            <i class="fa-solid fa-check"></i> حفظ العميل
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 4: SMART ORDER PARSER ==================== -->
+    <div id="smart-order-modal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+      <div class="modal-box">
+        <div class="modal-header">
+          <h3><i class="fa-solid fa-wand-magic-sparkles text-primary"></i> إدخال ذكي سريع لبنود الفاتورة</h3>
+          <button type="button" class="modal-close-btn" onclick="closeModals()" aria-label="إغلاق">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="smart-order-input">اكتب أو الصق رسالة المقاسات والكميات (كل صنف في سطر):</label>
+            <textarea id="smart-order-input" class="form-control" rows="6" placeholder="مثال:&#10;صني 3 سم 52 طاولة 2.85 × 2.00 سعر 165&#10;سيلفيا 3 سم 44 طاولة 2.95 × 1.77 سعر 190"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeModals()">إلغاء</button>
+          <button type="button" class="btn btn-primary" onclick="processSmartOrderText()">
+            <i class="fa-solid fa-bolt"></i> تفكيك وإدراج في الفاتورة فوراً
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 5: ATTACH PHOTO ==================== -->
+    <div id="attach-modal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+      <div class="modal-box modal-sm">
+        <div class="modal-header">
+          <h3><i class="fa-solid fa-camera text-primary"></i> إرفاق صورة للفاتورة</h3>
+          <button type="button" class="modal-close-btn" onclick="closeModals()" aria-label="إغلاق">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div id="attach-inv-id-lbl" class="badge badge-primary" style="margin-bottom: 1rem;"></div>
+          <div class="form-group">
+            <label class="form-label" for="attach-file-input">اختر الصورة *</label>
+            <input type="file" id="attach-file-input" class="form-control" accept="image/*">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="attach-caption-input">وصف الصورة (اختياري)</label>
+            <input type="text" id="attach-caption-input" class="form-control" placeholder="مثال: صورة ورقة المقاسات / التحميل">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeModals()">إلغاء</button>
+          <button type="button" class="btn btn-primary" onclick="uploadInvoicePhoto()">
+            <i class="fa-solid fa-cloud-arrow-up"></i> رفع وحفظ الصورة
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 6: REPOSITORY PREVIEW ==================== -->
+    <div id="repo-preview-modal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+      <div class="modal-box modal-xl">
+        <div class="modal-header">
+          <h3 id="preview-modal-title"><i class="fa-solid fa-eye text-primary"></i> معاينة ملف</h3>
+          <button type="button" class="modal-close-btn" onclick="closeModals()" aria-label="إغلاق">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div id="preview-modal-content" class="modal-body"></div>
+        <div class="modal-footer">
+          <span></span>
+          <button type="button" class="btn btn-outline" onclick="closeModals()">إغلاق</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 7: CONFIRM DIALOG ==================== -->
+    <div id="confirm-modal" class="modal-overlay" onclick="if(event.target === this) closeConfirmModal()">
+      <div class="modal-box modal-sm">
+        <div class="modal-header">
+          <h3 id="confirm-modal-title"><i class="fa-solid fa-triangle-exclamation text-danger"></i> تأكيد الإجراء</h3>
+          <button type="button" class="modal-close-btn" onclick="closeConfirmModal()" aria-label="إغلاق">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p id="confirm-modal-msg" style="font-weight: 700; color: var(--ink-secondary); line-height: 1.7;"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeConfirmModal()">تراجع</button>
+          <button type="button" id="confirm-modal-ok-btn" class="btn btn-danger">تأكيد</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications Container -->
+  <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
+
+  <script src="/static/app.js?v=overhaul-5"></script>
 </body>
 </html>
