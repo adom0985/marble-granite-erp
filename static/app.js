@@ -1111,7 +1111,7 @@ async function refreshAiStatusBadge() {
     const res = await fetch("/api/ai/settings");
     const data = res.ok ? await res.json() : { configured: false };
     if (data.configured || localKey) {
-      const prov = data.configured ? data.provider : (localKey.startsWith("AIza") ? "gemini" : "openai");
+      const prov = data.configured ? data.provider : ((localKey.startsWith("AIza") || localKey.startsWith("AQ.")) ? "gemini" : "openai");
       badge.className = "badge badge-success";
       badge.innerHTML = `<i class="fa-solid fa-circle-check"></i> مفعّل (${escapeHtml(prov.toUpperCase())})`;
     } else {
