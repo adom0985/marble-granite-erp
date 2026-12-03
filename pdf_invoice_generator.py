@@ -46,7 +46,8 @@ def generate_invoice_pdf(invoice_dict, output_path):
         else (tot_amount - discount)
     )
 
-    is_supplier = client_name.strip() == "عيسى"
+    acct_type = str(invoice_dict.get("account_type") or "").strip().lower()
+    is_supplier = (acct_type == "supplier") or (not acct_type and client_name.strip() == "عيسى")
     is_outside = "خارج الحساب" in status
     doc_title = "بيان توريد رخام وجرانيت" if is_supplier else "فاتورة مبيعات رخام وجرانيت"
     party_label = "المورد" if is_supplier else "العميل"

@@ -40,6 +40,9 @@ let confirmModalCallback = null;
 let smartSelectedFile = null;
 let smartLastResult = null;
 let pendingSmartAttachmentFile = null;
+let currentVipTypeFilter = "all";
+let currentClientsTypeFilter = "all";
+let convSourceInvoice = null;
 
 const SPECIAL_EXCEL_CLIENTS = new Set([
   "الحاج صلاح",
@@ -57,7 +60,16 @@ const VIP_PRIORITY_ORDER = [
   "أدهم"
 ];
 
-const SUPPLIER_NAMES = new Set(["عيسى"]);
+function isSupplierAccount(clientOrName) {
+  if (!clientOrName) return false;
+  if (typeof clientOrName === "object") {
+    if (clientOrName.account_type) return clientOrName.account_type === "supplier";
+    return clientOrName.name === "عيسى";
+  }
+  const found = clientsList.find((c) => c.name === clientOrName);
+  if (found && found.account_type) return found.account_type === "supplier";
+  return clientOrName === "عيسى";
+}
 
 const TAB_META = {
   "dashboard-pane": {
@@ -361,13 +373,17 @@ async function loadDashboardStats() {
       heroPdfBtn.href = buildDownloadUrl(`/api/clients/${encodeURIComponent("الحاج صلاح")}/statement/pdf`);
     }
 
-    setEl("stat-sales", `${fmtMoney(data.total_sales)} ج.م`);
-    setEl("stat-paid", `${fmtMoney(data.total_paid)} ج.م`);
-    setEl("stat-receivables", `${fmtMoney(data.total_receivables)} ج.م`);
+    setEl("stat-sales", fmtMoney(data.clients_sales ?? data.total_sales));
+    setEl("stat-paid", fmtMoney(data.clients_paid ?? data.total_paid));
+    setEl("stat-receivables", `${fmtMoney(data.clients_receivables ?? data.total_receivables)} ج.م`);
+    setEl("stat-suppliers-payable", `${fmtMoney(data.suppliers_payable ?? 0)} ج.م`);
+    setEl("stat-suppliers-purchases", fmtMoney(data.suppliers_purchases ?? 0));
+    setEl("stat-suppliers-paid", fmtMoney(data.suppliers_paid ?? 0));
+    setEl("stat-net-position", `${fmtMoney(data.net_position ?? data.total_receivables)} ج.م`);
     setEl("stat-area", `${fmtArea(data.total_area)} م²`);
     setEl("stat-pieces", fmtInt(data.total_pieces));
     setEl("stat-inv-count", fmtInt(data.inv_count));
-    setEl("stat-clients-count", fmtInt(data.clients_count));
+    setEl("stat-clients-count", `${fmtInt(data.clients_count_only ?? 0)} عميل • ${fmtInt(data.suppliers_count_only ?? 0)} مورد`);
     setEl("stat-disk-files", fmtInt(data.disk_files_count));
     setEl("stat-expenses", `${fmtMoney(data.total_expenses || 0)} ج.م`);
 
@@ -389,16 +405,30 @@ async function loadDashboardStats() {
   }
 }
 
+function setVipTypeFilter(type) {
+  currentVipTypeFilter = type || "all";
+  document.querySelectorAll("#vip-type-pills .filter-pill").forEach((b) => {
+    b.classList.toggle("active", b.dataset.vipType === currentVipTypeFilter);
+  });
+  renderVipCards(clientsList);
+}
+
 function renderVipCards(clients) {
   const grid = document.getElementById("vip-accounts-grid");
   if (!grid) return;
 
-  if (!clients || clients.length === 0) {
-    grid.innerHTML = `<div class="empty-state"><i class="fa-solid fa-users-slash"></i>لا توجد حسابات مسجلة حالياً</div>`;
+  const filtered = (clients || []).filter((c) => {
+    if (currentVipTypeFilter === "client") return !isSupplierAccount(c);
+    if (currentVipTypeFilter === "supplier") return isSupplierAccount(c);
+    return true;
+  });
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state"><i class="fa-solid fa-users-slash"></i>لا توجد حسابات في هذا التصنيف حالياً</div>`;
     return;
   }
 
-  const ordered = [...clients].sort((a, b) => {
+  const ordered = [...filtered].sort((a, b) => {
     const ia = VIP_PRIORITY_ORDER.indexOf(a.name);
     const ib = VIP_PRIORITY_ORDER.indexOf(b.name);
     if (ia !== -1 && ib !== -1) return ia - ib;
@@ -409,16 +439,16 @@ function renderVipCards(clients) {
 
   grid.innerHTML = ordered.map((c) => {
     const isFeatured = c.name === "الحاج صلاح";
-    const isSupplier = SUPPLIER_NAMES.has(c.name);
+    const isSupplier = isSupplierAccount(c);
     const hasExcel = SPECIAL_EXCEL_CLIENTS.has(c.name);
     const safeName = escapeHtml(c.name);
     const encodedName = encodeURIComponent(c.name);
     const initial = escapeHtml((c.name || "؟").trim().charAt(0));
     const roleBadge = isSupplier
-      ? `<span class="badge badge-primary">مورد</span>`
+      ? `<span class="badge badge-supplier"><i class="fa-solid fa-truck-field"></i> مورد (علينا)</span>`
       : isFeatured
-        ? `<span class="badge badge-gold"><i class="fa-solid fa-star"></i> حساب رئيسي</span>`
-        : `<span class="badge badge-slate">عميل</span>`;
+        ? `<span class="badge badge-gold"><i class="fa-solid fa-star"></i> عميل رئيسي</span>`
+        : `<span class="badge badge-primary">عميل (لنا)</span>`;
 
     const outsideHtml = (c.outside_count || 0) > 0
       ? `<div class="vip-outside-pill"><i class="fa-solid fa-circle-info"></i> + ${c.outside_count} فاتورة منفصلة خارج الحساب</div>`
@@ -442,15 +472,15 @@ function renderVipCards(clients) {
 
         <div class="vip-metrics">
           <div class="vip-metric-cell">
-            <span>إجمالي الفواتير</span>
+            <span>${isSupplier ? "التوريدات" : "الفواتير"}</span>
             <strong>${fmtMoney(c.total_invoiced)}</strong>
           </div>
           <div class="vip-metric-cell paid">
-            <span>الواصل</span>
+            <span>${isSupplier ? "المسدد له" : "الواصل"}</span>
             <strong>${fmtMoney(c.total_paid)}</strong>
           </div>
           <div class="vip-metric-cell due">
-            <span>المتبقي</span>
+            <span>${isSupplier ? "له عندنا" : "لنا عنده"}</span>
             <strong>${fmtMoney(c.net_remaining)}</strong>
           </div>
         </div>
@@ -522,6 +552,9 @@ function renderDashboardRecentInvoices(invoices) {
           <div class="action-group">
             <button type="button" class="btn btn-outline btn-icon" title="فتح / تعديل" onclick="viewInvoiceDetail(${inv.id})">
               <i class="fa-solid fa-pen-to-square"></i>
+            </button>
+            <button type="button" class="btn btn-warning btn-icon" title="تحويل لعميل/مورد آخر مع تعديل الأسعار" onclick="openConvertInvoiceModal(${inv.id})">
+              <i class="fa-solid fa-right-left"></i>
             </button>
             <a href="${pdfUrl}" target="_blank" class="btn btn-danger-soft btn-icon" title="عرض PDF في تاب جديدة">
               <i class="fa-solid fa-file-pdf"></i>
@@ -1428,6 +1461,7 @@ function filterArchiveByClient(clientName) {
 async function loadInvoicesArchive() {
   const search = (document.getElementById("archive-search")?.value || "").trim();
   const statusFilter = document.getElementById("archive-status-filter")?.value || "";
+  const typeFilter = document.getElementById("archive-type-filter")?.value || "";
   const tbody = document.getElementById("archive-tbody");
   if (!tbody) return;
 
@@ -1435,6 +1469,7 @@ async function loadInvoicesArchive() {
     const params = new URLSearchParams();
     if (search) params.set("search", search);
     if (currentArchiveFilterClient) params.set("client", currentArchiveFilterClient);
+    if (typeFilter) params.set("account_type", typeFilter);
 
     const url = `/api/invoices${params.toString() ? "?" + params.toString() : ""}`;
     const res = await fetch(url);
@@ -1491,6 +1526,9 @@ async function loadInvoicesArchive() {
             <div class="action-group">
               <button type="button" class="btn btn-outline btn-icon" title="فتح وتعديل" onclick="viewInvoiceDetail(${inv.id})">
                 <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+              <button type="button" class="btn btn-warning btn-icon" title="تحويل / نسخ بأسعار جديدة (مورد ⇄ عميل)" onclick="openConvertInvoiceModal(${inv.id})">
+                <i class="fa-solid fa-right-left"></i>
               </button>
               <a href="${pdfViewUrl}" target="_blank" class="btn btn-danger-soft btn-icon" title="عرض PDF في تاب جديدة">
                 <i class="fa-solid fa-file-pdf"></i>
@@ -1571,16 +1609,28 @@ async function loadClients() {
   }
 }
 
+function setClientsTypeFilter(type) {
+  currentClientsTypeFilter = type || "all";
+  document.querySelectorAll("#clients-type-pills .filter-pill").forEach((b) => {
+    b.classList.toggle("active", b.dataset.clientsType === currentClientsTypeFilter);
+  });
+  filterClientsTable();
+}
+
 async function loadClientsList() {
   await loadClients();
-  renderClientsTable(clientsList);
+  filterClientsTable();
 }
 
 function filterClientsTable() {
   const q = (document.getElementById("client-search-input")?.value || "").trim().toLowerCase();
-  const filtered = q
-    ? clientsList.filter((c) => (c.name || "").toLowerCase().includes(q) || (c.phone || "").toLowerCase().includes(q))
-    : clientsList;
+  const filtered = clientsList.filter((c) => {
+    const sup = isSupplierAccount(c);
+    if (currentClientsTypeFilter === "client" && sup) return false;
+    if (currentClientsTypeFilter === "supplier" && !sup) return false;
+    if (!q) return true;
+    return (c.name || "").toLowerCase().includes(q) || (c.phone || "").toLowerCase().includes(q);
+  });
   renderClientsTable(filtered);
 }
 
@@ -1608,17 +1658,19 @@ function renderClientsTable(list) {
   tbody.innerHTML = list.map((c) => {
     const safeName = escapeHtml(c.name);
     const encoded = encodeURIComponent(c.name);
-    const isSupplier = SUPPLIER_NAMES.has(c.name);
+    const isSupplier = isSupplierAccount(c);
     const rem = Number(c.net_remaining || 0);
-    const remClass = rem > 0 ? "text-danger" : "text-success";
+    const remClass = rem > 0 ? (isSupplier ? "text-primary" : "text-danger") : "text-success";
     const pdfUrl = buildDownloadUrl(`/api/clients/${encoded}/statement/pdf`);
 
     return `
       <tr>
         <td>
-          <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">
             <button type="button" class="client-name-link" data-c-action="statement" data-client="${safeName}">${safeName}</button>
-            ${isSupplier ? `<span class="badge badge-primary">مورد</span>` : ""}
+            ${isSupplier
+              ? `<span class="badge badge-supplier">مورد</span>`
+              : `<span class="badge badge-primary">عميل</span>`}
             ${(c.outside_count || 0) > 0 ? `<span class="badge badge-warning">+${c.outside_count} خارج الحساب</span>` : ""}
           </div>
           ${c.phone ? `<div class="text-muted" style="font-size:0.78rem;">${escapeHtml(c.phone)}</div>` : ""}
@@ -1642,6 +1694,9 @@ function renderClientsTable(list) {
             <button type="button" class="btn btn-outline btn-xs" data-c-action="invoice" data-client="${safeName}" title="فاتورة جديدة">
               <i class="fa-solid fa-file-circle-plus"></i>
             </button>
+            <button type="button" class="btn btn-ghost btn-xs" data-c-action="toggle-type" data-client="${safeName}" data-cur-type="${isSupplier ? "supplier" : "client"}" title="${isSupplier ? "تغيير إلى عميل" : "تغيير إلى مورد"}">
+              <i class="fa-solid fa-repeat"></i>
+            </button>
           </div>
         </td>
       </tr>
@@ -1655,15 +1710,27 @@ function renderClientsTable(list) {
       if (action === "statement") showClientStatement(client);
       else if (action === "payment") openAddPaymentModal(client);
       else if (action === "invoice") startNewInvoiceForClient(client);
+      else if (action === "toggle-type") toggleClientAccountType(client, btn.dataset.curType);
     });
   });
 }
 
-function openAddClientModal() {
+function selectNewAccountType(type) {
+  const val = type === "supplier" ? "supplier" : "client";
+  const hidden = document.getElementById("new-client-type");
+  if (hidden) hidden.value = val;
+  const optC = document.getElementById("acct-opt-client");
+  const optS = document.getElementById("acct-opt-supplier");
+  if (optC) optC.classList.toggle("selected-client", val === "client");
+  if (optS) optS.classList.toggle("selected-supplier", val === "supplier");
+}
+
+function openAddClientModal(defaultType = "client") {
   ["new-client-name", "new-client-phone", "new-client-address", "new-client-notes"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.value = "";
   });
+  selectNewAccountType(defaultType);
   openModal("add-client-modal");
   setTimeout(() => document.getElementById("new-client-name")?.focus(), 60);
 }
@@ -1673,6 +1740,7 @@ async function submitNewClient() {
   const phone = (document.getElementById("new-client-phone")?.value || "").trim();
   const address = (document.getElementById("new-client-address")?.value || "").trim();
   const notes = (document.getElementById("new-client-notes")?.value || "").trim();
+  const account_type = document.getElementById("new-client-type")?.value || "client";
 
   if (!name) {
     showToast("يرجى إدخال اسم العميل أو المورد", "warning");
@@ -1686,19 +1754,45 @@ async function submitNewClient() {
     const res = await fetch("/api/clients", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, phone, address, opening_balance: 0, notes })
+      body: JSON.stringify({ name, phone, address, opening_balance: 0, account_type, notes })
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "تعذر إضافة العميل");
+    if (!res.ok) throw new Error(data.detail || "تعذر إضافة الحساب");
 
     closeModals();
-    showToast(`تمت إضافة "${name}" بنجاح`, "success");
+    showToast(data.message || `تمت إضافة "${name}" بنجاح`, "success");
     await Promise.all([loadClientsList(), loadDashboardStats()]);
   } catch (err) {
-    showToast(err.message || "خطأ في إضافة العميل", "error");
+    showToast(err.message || "خطأ في إضافة الحساب", "error");
   } finally {
     if (btn) btn.disabled = false;
   }
+}
+
+function toggleClientAccountType(clientName, currentType) {
+  const nextType = currentType === "supplier" ? "client" : "supplier";
+  const nextLabel = nextType === "supplier" ? "مورد (مشتريات — له عندنا)" : "عميل (مبيعات — لنا عنده)";
+  showConfirmModal(
+    "تغيير تصنيف الحساب",
+    `هل تريد تغيير تصنيف "${clientName}" إلى: ${nextLabel}؟ لن تتغير أي أرقام أو فواتير.`,
+    async () => {
+      try {
+        const res = await fetch(`/api/clients/${encodeURIComponent(clientName)}/type`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ account_type: nextType })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "تعذر تحديث التصنيف");
+        showToast(data.message || "تم تحديث التصنيف بنجاح", "success");
+        await Promise.all([loadClientsList(), loadDashboardStats()]);
+      } catch (err) {
+        showToast(err.message || "حدث خطأ أثناء التعديل", "error");
+      }
+    },
+    "نعم، حدّث التصنيف",
+    "btn-primary"
+  );
 }
 
 /* ==================== CLIENT STATEMENT MODAL ==================== */
@@ -1721,7 +1815,7 @@ async function showClientStatement(clientName) {
   const titleEl = document.getElementById("stmt-client-title");
   const subEl = document.getElementById("stmt-client-subtitle");
   if (titleEl) {
-    const rolePrefix = SUPPLIER_NAMES.has(clientName) ? "كشف حساب المورد" : "كشف حساب العميل";
+    const rolePrefix = isSupplierAccount(clientName) ? "كشف حساب المورد" : "كشف حساب العميل";
     titleEl.innerHTML = `<i class="fa-solid fa-file-invoice-dollar text-primary"></i> ${rolePrefix}: ${escapeHtml(clientName)}`;
   }
   if (subEl) subEl.textContent = "جاري تحميل أحدث الحركات...";
@@ -1846,6 +1940,9 @@ function renderStatementLedgerRows(stmt) {
           <button type="button" class="btn btn-outline btn-icon" title="فتح الفاتورة" onclick="viewInvoiceDetail(${ev.id})">
             <i class="fa-solid fa-eye"></i>
           </button>
+          <button type="button" class="btn btn-warning btn-icon" title="تحويل / نسخ بأسعار جديدة" onclick="openConvertInvoiceModal(${ev.id})">
+            <i class="fa-solid fa-right-left"></i>
+          </button>
           <a href="${buildDownloadUrl(`/api/invoices/${ev.id}/export-pdf`, false)}" target="_blank" class="btn btn-danger-soft btn-icon" title="عرض PDF في تاب جديدة">
             <i class="fa-solid fa-file-pdf"></i>
           </a>
@@ -1916,6 +2013,395 @@ function printClientStatement() {
   document.body.classList.add("printing-statement");
   window.print();
   setTimeout(() => document.body.classList.remove("printing-statement"), 400);
+}
+
+async function shareClientStatementWhatsApp() {
+  if (!currentStatementClient) return;
+  try {
+    const res = await fetch(`/api/clients/${encodeURIComponent(currentStatementClient)}/whatsapp-statement`);
+    const data = await res.json();
+    if (!res.ok || !data.url) throw new Error(data.detail || "تعذر تجهيز رسالة واتساب");
+    window.open(data.url, "_blank");
+  } catch (err) {
+    showToast(err.message || "تعذر فتح واتساب", "error");
+  }
+}
+
+/* ==================== INLINE BULK EDIT (INVOICE BUILDER) ==================== */
+function toggleInvoiceBulkEditBar(forceState) {
+  const bar = document.getElementById("invoice-bulk-edit-bar");
+  if (!bar) return;
+  const isOpen = typeof forceState === "boolean" ? forceState : !bar.classList.contains("open");
+  bar.classList.toggle("open", isOpen);
+  if (isOpen) populateBulkMaterialOptions();
+}
+
+function populateBulkMaterialOptions() {
+  const sel = document.getElementById("bulk-match-mat");
+  if (!sel) return;
+  const mats = new Set();
+  document.querySelectorAll("#invoice-items-tbody tr").forEach((tr) => {
+    const m = (tr.querySelector(".col-mat")?.value || "").trim();
+    if (m) mats.add(m);
+  });
+  sel.innerHTML = `<option value="__ALL__">كل بنود الفاتورة</option>` +
+    Array.from(mats).map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+}
+
+function parsePriceRuleInput(rawStr, currentPrice) {
+  const s = (rawStr || "").trim();
+  if (!s) return null;
+  if (s.startsWith("+") || s.startsWith("-")) {
+    const delta = parseFloat(s);
+    if (!isNaN(delta)) return Math.max(0, Number((currentPrice + delta).toFixed(2)));
+  }
+  const exact = parseFloat(s);
+  return isNaN(exact) ? null : exact;
+}
+
+function applyInvoiceBulkEdit() {
+  const targetMat = document.getElementById("bulk-match-mat")?.value || "__ALL__";
+  const newMat = (document.getElementById("bulk-new-mat")?.value || "").trim();
+  const priceRule = (document.getElementById("bulk-new-price")?.value || "").trim();
+
+  if (!newMat && !priceRule) {
+    showToast("أدخل اسم الصنف الجديد أو السعر الجديد أولاً", "warning");
+    return;
+  }
+
+  let updated = 0;
+  document.querySelectorAll("#invoice-items-tbody tr").forEach((tr) => {
+    const matEl = tr.querySelector(".col-mat");
+    const prcEl = tr.querySelector(".col-prc");
+    const isFree = Boolean(tr.querySelector(".col-free")?.checked);
+    const curMat = (matEl?.value || "").trim();
+    const qty = parseFloat(tr.querySelector(".col-qty")?.value) || 0;
+    if (!curMat && qty === 0) return;
+
+    if (targetMat === "__ALL__" || curMat === targetMat) {
+      if (newMat && matEl) matEl.value = newMat;
+      if (priceRule && prcEl && !isFree) {
+        const nextP = parsePriceRuleInput(priceRule, parseFloat(prcEl.value) || 0);
+        if (nextP !== null) prcEl.value = nextP;
+      }
+      updated++;
+    }
+  });
+
+  recalculateAll();
+  populateBulkMaterialOptions();
+  document.getElementById("bulk-new-mat").value = "";
+  document.getElementById("bulk-new-price").value = "";
+  showToast(`تم تحديث ${updated} بنداً في الفاتورة فوراً`, "success");
+}
+
+/* ==================== INVOICE CONVERTER STUDIO (SUPPLIER <-> CLIENT) ==================== */
+async function openConvertInvoiceModal(invoiceId) {
+  try {
+    const res = await fetch(`/api/invoices/${invoiceId}`);
+    if (!res.ok) throw new Error("تعذر تحميل بيانات الفاتورة");
+    const inv = await res.json();
+    initConvertModalWithData(inv);
+  } catch (err) {
+    showToast(err.message || "خطأ في تحميل الفاتورة", "error");
+  }
+}
+
+function openConvertCurrentInvoiceModal() {
+  const payload = getCurrentInvoicePayload();
+  if (!payload.items.length) {
+    showToast("لا توجد بنود في الفاتورة الحالية لتحويلها", "warning");
+    return;
+  }
+  const origTotal = payload.items.reduce((s, it) => s + Number(it.total || 0), 0);
+  initConvertModalWithData({
+    invoice_no: payload.invoice_no || "فاتورة حالية",
+    invoice_date: payload.invoice_date || todayISO(),
+    client_name: payload.client_name || "الحساب الحالي",
+    driver_name: payload.driver_name,
+    car_no: payload.car_no,
+    loading_place: payload.loading_place,
+    supervisor: payload.supervisor || "أحمد جلال",
+    net_amount: origTotal,
+    items: payload.items
+  });
+}
+
+function initConvertModalWithData(inv) {
+  closeModals();
+  convSourceInvoice = inv;
+
+  const srcClient = inv.client_name || "—";
+  const srcIsSupplier = isSupplierAccount(srcClient);
+  const titleEl = document.getElementById("conv-modal-title");
+  const subEl = document.getElementById("conv-modal-subtitle");
+  if (titleEl) {
+    titleEl.innerHTML = `<i class="fa-solid fa-right-left text-primary"></i> تحويل ونسخ (${escapeHtml(inv.invoice_no)}) — من ${escapeHtml(srcClient)}`;
+  }
+  if (subEl) {
+    subEl.textContent = srcIsSupplier
+      ? "تحويل بيان المورد إلى فاتورة بيع لعميل مع تعديل الأصناف والأسعار وحساب صافي ربح الجرار"
+      : "نسخ الفاتورة لحساب آخر (مورد أو عميل) مع تعديل أي بند أو سعر وحساب الفرق";
+  }
+
+  document.getElementById("conv-src-client-lbl").textContent = srcClient;
+  document.getElementById("conv-target-client").value = srcIsSupplier ? "الحاج صلاح" : "";
+  const dt = inv.invoice_date || todayISO();
+  document.getElementById("conv-inv-date").value = dt;
+  const parts = dt.split("-");
+  const suggestedNo = parts.length === 3 ? `فاتورة ${parseInt(parts[2], 10)} / ${parseInt(parts[1], 10)}` : `نسخة ${inv.invoice_no}`;
+  document.getElementById("conv-inv-no").value = suggestedNo;
+  document.getElementById("conv-rule-rename").value = "";
+  document.getElementById("conv-rule-price").value = "";
+
+  const tbody = document.getElementById("conv-items-tbody");
+  tbody.innerHTML = "";
+  (inv.items || []).forEach((it) => addConvertRow(it));
+
+  populateConvertMaterialDropdown();
+  recalculateConvertModal();
+  openModal("convert-invoice-modal");
+}
+
+function addConvertRow(it = null) {
+  const tbody = document.getElementById("conv-items-tbody");
+  if (!tbody) return;
+  const tr = document.createElement("tr");
+  const isFree = Boolean(it && it.is_free);
+  const origP = Number(it?.price || 0);
+  tr.dataset.origPrice = String(origP);
+  tr.dataset.pkg = it?.package_no || "";
+  tr.dataset.blk = it?.block_no || "";
+  tr.dataset.notes = it?.notes || "";
+
+  tr.innerHTML = `
+    <td><input type="text" class="conv-inp conv-inp-mat conv-mat" list="materials-datalist" value="${escapeHtml(it?.material_name || "")}" oninput="recalculateConvertModal()"></td>
+    <td><input type="number" class="conv-inp conv-qty" step="any" value="${escapeHtml(it?.qty ?? 0)}" oninput="recalculateConvertModal()"></td>
+    <td><input type="number" class="conv-inp conv-len" step="any" value="${escapeHtml(it?.length ?? 0)}" oninput="recalculateConvertModal()"></td>
+    <td><input type="number" class="conv-inp conv-wid" step="any" value="${escapeHtml(it?.width ?? 0)}" oninput="recalculateConvertModal()"></td>
+    <td class="text-center tabular-nums fw-bold conv-area-lbl">0.000</td>
+    <td class="text-center tabular-nums text-muted">${fmtMoney(origP)}</td>
+    <td><input type="number" class="conv-inp conv-prc" step="any" value="${escapeHtml(origP)}" ${isFree ? "readonly" : ""} oninput="recalculateConvertModal()"></td>
+    <td class="text-left tabular-nums fw-bold text-primary conv-tot-lbl">0.00</td>
+    <td class="text-center"><input type="checkbox" class="conv-free" ${isFree ? "checked" : ""} onchange="onConvertToggleFree(this)"></td>
+    <td class="text-center">
+      <button type="button" class="btn btn-danger-soft btn-icon" onclick="this.closest('tr').remove(); recalculateConvertModal(); populateConvertMaterialDropdown();">
+        <i class="fa-solid fa-trash-can"></i>
+      </button>
+    </td>
+  `;
+  tbody.appendChild(tr);
+  recalculateConvertModal();
+}
+
+function onConvertToggleFree(cb) {
+  const tr = cb.closest("tr");
+  const prc = tr.querySelector(".conv-prc");
+  if (cb.checked) {
+    prc.dataset.prev = prc.value;
+    prc.value = 0;
+    prc.readOnly = true;
+  } else {
+    prc.readOnly = false;
+    if (prc.dataset.prev) prc.value = prc.dataset.prev;
+  }
+  recalculateConvertModal();
+}
+
+function populateConvertMaterialDropdown() {
+  const sel = document.getElementById("conv-rule-mat");
+  if (!sel) return;
+  const mats = new Set();
+  document.querySelectorAll("#conv-items-tbody tr").forEach((tr) => {
+    const m = (tr.querySelector(".conv-mat")?.value || "").trim();
+    if (m) mats.add(m);
+  });
+  sel.innerHTML = `<option value="__ALL__">كل البنود</option>` +
+    Array.from(mats).map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+}
+
+function applyConvertBatchRule() {
+  const targetMat = document.getElementById("conv-rule-mat")?.value || "__ALL__";
+  const renameTo = (document.getElementById("conv-rule-rename")?.value || "").trim();
+  const priceRule = (document.getElementById("conv-rule-price")?.value || "").trim();
+  if (!renameTo && !priceRule) {
+    showToast("أدخل اسم الصنف البديل أو السعر الجديد أولاً", "warning");
+    return;
+  }
+
+  let cnt = 0;
+  document.querySelectorAll("#conv-items-tbody tr").forEach((tr) => {
+    const matEl = tr.querySelector(".conv-mat");
+    const prcEl = tr.querySelector(".conv-prc");
+    const isFree = Boolean(tr.querySelector(".conv-free")?.checked);
+    const curMat = (matEl?.value || "").trim();
+    if (targetMat === "__ALL__" || curMat === targetMat) {
+      if (renameTo && matEl) matEl.value = renameTo;
+      if (priceRule && prcEl && !isFree) {
+        const nextP = parsePriceRuleInput(priceRule, parseFloat(prcEl.value) || 0);
+        if (nextP !== null) prcEl.value = nextP;
+      }
+      cnt++;
+    }
+  });
+
+  document.getElementById("conv-rule-rename").value = "";
+  document.getElementById("conv-rule-price").value = "";
+  populateConvertMaterialDropdown();
+  recalculateConvertModal();
+  showToast(`تم تطبيق التعديل على ${cnt} بنداً بنجاح`, "success", 2400);
+}
+
+function recalculateConvertModal() {
+  let newTotal = 0;
+  document.querySelectorAll("#conv-items-tbody tr").forEach((tr) => {
+    const q = parseFloat(tr.querySelector(".conv-qty")?.value) || 0;
+    const l = parseFloat(tr.querySelector(".conv-len")?.value) || 0;
+    const w = parseFloat(tr.querySelector(".conv-wid")?.value) || 0;
+    const isFree = Boolean(tr.querySelector(".conv-free")?.checked);
+    const p = isFree ? 0 : (parseFloat(tr.querySelector(".conv-prc")?.value) || 0);
+    const area = q * l * w;
+    const tot = isFree ? 0 : area * p;
+    newTotal += tot;
+
+    const aEl = tr.querySelector(".conv-area-lbl");
+    const tEl = tr.querySelector(".conv-tot-lbl");
+    if (aEl) aEl.textContent = area.toFixed(3);
+    if (tEl) tEl.textContent = fmtMoney(tot);
+  });
+
+  const origTotal = Number(convSourceInvoice?.net_amount || 0);
+  const diff = Number((newTotal - origTotal).toFixed(2));
+
+  document.getElementById("conv-orig-total").textContent = `${fmtMoney(origTotal)} ج.م`;
+  document.getElementById("conv-new-total").textContent = `${fmtMoney(newTotal)} ج.م`;
+  const diffEl = document.getElementById("conv-diff-total");
+  const boxEl = document.getElementById("conv-profit-box");
+  if (diffEl) diffEl.textContent = `${diff >= 0 ? "+" : ""}${fmtMoney(diff)} ج.م`;
+  if (boxEl) {
+    boxEl.classList.toggle("profit-pos", diff >= 0);
+    boxEl.classList.toggle("profit-neg", diff < 0);
+  }
+}
+
+function collectConvertedInvoicePayload() {
+  const clientName = (document.getElementById("conv-target-client")?.value || "").trim();
+  const invNo = (document.getElementById("conv-inv-no")?.value || "").trim();
+  const invDate = document.getElementById("conv-inv-date")?.value || todayISO();
+  const items = [];
+
+  document.querySelectorAll("#conv-items-tbody tr").forEach((tr, idx) => {
+    const mat = (tr.querySelector(".conv-mat")?.value || "").trim();
+    const q = parseFloat(tr.querySelector(".conv-qty")?.value) || 0;
+    const l = parseFloat(tr.querySelector(".conv-len")?.value) || 0;
+    const w = parseFloat(tr.querySelector(".conv-wid")?.value) || 0;
+    const isFree = Boolean(tr.querySelector(".conv-free")?.checked);
+    const p = isFree ? 0 : (parseFloat(tr.querySelector(".conv-prc")?.value) || 0);
+    const area = Number((q * l * w).toFixed(3));
+    const total = isFree ? 0 : Number((area * p).toFixed(2));
+    if (mat && q > 0) {
+      items.push({
+        package_no: tr.dataset.pkg || String(idx + 1),
+        block_no: tr.dataset.blk || "",
+        material_name: mat,
+        qty: q,
+        length: l,
+        width: w,
+        area,
+        price: p,
+        total,
+        is_free: isFree,
+        notes: isFree ? "فري" : (tr.dataset.notes || "")
+      });
+    }
+  });
+
+  const targetIsHajSalah = clientName === "الحاج صلاح";
+  return {
+    invoice_no: invNo,
+    invoice_date: invDate,
+    client_name: clientName,
+    driver_name: targetIsHajSalah ? "" : (convSourceInvoice?.driver_name || ""),
+    car_no: targetIsHajSalah ? "" : (convSourceInvoice?.car_no || ""),
+    loading_place: targetIsHajSalah ? "" : (convSourceInvoice?.loading_place || ""),
+    supervisor: convSourceInvoice?.supervisor || "أحمد جلال",
+    discount: 0,
+    paid_amount: 0,
+    notes: convSourceInvoice?.invoice_no ? `محوّلة من ${convSourceInvoice.invoice_no}` : "",
+    items
+  };
+}
+
+function loadConvertIntoBuilder() {
+  const payload = collectConvertedInvoicePayload();
+  if (!payload.items.length) {
+    showToast("لا توجد بنود صالحة للتحميل", "warning");
+    return;
+  }
+  closeModals();
+  setupInitialInvoiceRows();
+  switchTab("new-invoice-pane");
+
+  document.getElementById("meta-client-name").value = payload.client_name;
+  document.getElementById("meta-inv-no").value = payload.invoice_no;
+  document.getElementById("meta-inv-date").value = payload.invoice_date;
+  document.getElementById("meta-driver-name").value = payload.driver_name;
+  document.getElementById("meta-car-no").value = payload.car_no;
+  document.getElementById("meta-loading-place").value = payload.loading_place;
+  document.getElementById("meta-supervisor").value = payload.supervisor;
+  document.getElementById("meta-notes").value = payload.notes;
+
+  const tbody = document.getElementById("invoice-items-tbody");
+  tbody.innerHTML = "";
+  payload.items.forEach((it) => addRowToInvoice(it));
+  recalculateAll();
+  showToast("تم تجهيز الفاتورة الجديدة في الاسطنبة — راجعها واضغط «حفظ الفاتورة»", "success", 4200);
+}
+
+async function saveConvertedInvoiceDirect() {
+  const payload = collectConvertedInvoicePayload();
+  if (!payload.client_name) {
+    showToast("يرجى تحديد العميل أو المورد المستهدف أولاً", "warning");
+    document.getElementById("conv-target-client")?.focus();
+    return;
+  }
+  if (!payload.invoice_no) {
+    showToast("يرجى إدخال رقم الفاتورة الجديدة", "warning");
+    document.getElementById("conv-inv-no")?.focus();
+    return;
+  }
+  if (!payload.items.length) {
+    showToast("يرجى إدخال بند واحد على الأقل", "warning");
+    return;
+  }
+
+  const btn = document.getElementById("btn-conv-save-direct");
+  const prevHtml = btn ? btn.innerHTML : "";
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الحفظ والمزامنة...`;
+  }
+
+  try {
+    const res = await fetch("/api/invoices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "تعذر حفظ الفاتورة الجديدة");
+
+    closeModals();
+    showToast(`تم حفظ "${payload.invoice_no}" لحساب ${payload.client_name} وتحديث الكشف والـ PDF على الجهاز بنجاح`, "success", 5000);
+    await Promise.all([loadDashboardStats(), loadClientsList(), loadInvoicesArchive()]);
+  } catch (err) {
+    showToast(err.message || "خطأ أثناء حفظ الفاتورة الجديدة", "error");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml;
+    }
+  }
 }
 
 /* ==================== PAYMENTS ==================== */
