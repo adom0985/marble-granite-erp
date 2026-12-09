@@ -120,10 +120,10 @@ class StatementVerificationTests(unittest.TestCase):
         inv = c.execute("SELECT COUNT(*) cnt, ROUND(SUM(net_amount), 2) tot FROM invoices WHERE client_name = 'مصطفى شيخون' AND status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب')").fetchone()
         pay = c.execute("SELECT COUNT(*) cnt, ROUND(COALESCE(SUM(amount_egp), 0), 2) tot FROM client_payments WHERE client_name = 'مصطفى شيخون'").fetchone()
 
-        self.assertEqual(inv['cnt'], 2)
-        self.assertEqual(inv['tot'], 126576.40)
-        self.assertEqual(pay['cnt'], 0)
-        self.assertEqual(pay['tot'], 0.0)
+        self.assertEqual(inv['cnt'], 3)
+        self.assertEqual(inv['tot'], 255228.79)
+        self.assertEqual(pay['cnt'], 1)
+        self.assertEqual(pay['tot'], 50000.0)
 
         import pymupdf
         from statement_pdf_generator import generate_client_statement_pdf
@@ -134,7 +134,10 @@ class StatementVerificationTests(unittest.TestCase):
         pdf_text = doc[0].get_text()
         self.assertIn("27,216.00", pdf_text)
         self.assertIn("99,360.40", pdf_text)
-        self.assertIn("126,576.40", pdf_text)
+        self.assertIn("128,652.39", pdf_text)
+        self.assertIn("255,228.79", pdf_text)
+        self.assertIn("50,000.00", pdf_text)
+        self.assertIn("205,228.79", pdf_text)
         doc.close()
 
 if __name__ == "__main__":
