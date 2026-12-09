@@ -282,8 +282,17 @@ def get_repository_tree():
             "files": root_files
         })
     
-    # Subdirectories
+    # Subdirectories (skip archived client folders)
+    try:
+        conn_arch = get_connection()
+        archived_dirs = {r[0] for r in conn_arch.execute("SELECT name FROM clients WHERE account_type = 'archived'").fetchall()}
+        conn_arch.close()
+    except Exception:
+        archived_dirs = set()
+
     for d in sorted(os.listdir(WORK_DIR)):
+        if d in archived_dirs:
+            continue
         p = os.path.join(WORK_DIR, d)
         if os.path.isdir(p):
             sub_files = []
@@ -429,8 +438,13 @@ def get_dashboard_stats():
     c.execute("SELECT COUNT(*), COALESCE(SUM(net_amount), 0) FROM invoices WHERE status = 'خارج الحساب'")
     outside_count, outside_total = c.fetchone()
 
-    # Total paid and receivables (overall + separated Clients vs Suppliers)
-    c.execute("SELECT COALESCE(SUM(amount_egp), 0) FROM client_payments")
+    # Total paid and receivables (overall + separated Clients vs Suppliers, excluding archived accounts)
+    c.execute("""
+        SELECT COALESCE(SUM(p.amount_egp), 0)
+        FROM client_payments p
+        LEFT JOIN clients c ON c.name = p.client_name
+        WHERE COALESCE(c.account_type, 'client') != 'archived'
+    """)
     total_paid = c.fetchone()[0]
     total_receivables = round(total_sales - total_paid, 2)
 
@@ -443,6 +457,7 @@ def get_dashboard_stats():
         FROM invoices i
         LEFT JOIN clients c ON c.name = i.client_name
         WHERE (i.status IS NULL OR i.status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب'))
+          AND COALESCE(c.account_type, 'client') != 'archived'
         GROUP BY atype
     """)
     inv_by_type = {r["atype"]: (int(r["cnt"] or 0), float(r["amt"] or 0)) for r in c.fetchall()}
@@ -453,11 +468,12 @@ def get_dashboard_stats():
             COALESCE(SUM(p.amount_egp), 0) AS paid
         FROM client_payments p
         LEFT JOIN clients c ON c.name = p.client_name
+        WHERE COALESCE(c.account_type, 'client') != 'archived'
         GROUP BY atype
     """)
     pay_by_type = {r["atype"]: float(r["paid"] or 0) for r in c.fetchall()}
 
-    c.execute("SELECT COALESCE(account_type, 'client') AS atype, COUNT(*) AS cnt FROM clients GROUP BY atype")
+    c.execute("SELECT COALESCE(account_type, 'client') AS atype, COUNT(*) AS cnt FROM clients WHERE COALESCE(account_type, 'client') != 'archived' GROUP BY atype")
     cnt_by_type = {r["atype"]: int(r["cnt"] or 0) for r in c.fetchall()}
 
     clients_inv_count, clients_sales = inv_by_type.get("client", (0, 0.0))
@@ -474,14 +490,17 @@ def get_dashboard_stats():
     except Exception:
         total_expenses = 0.0
 
-    # Count clients
-    c.execute("SELECT COUNT(*) FROM clients")
+    # Count active (non-archived) clients
+    c.execute("SELECT COUNT(*) FROM clients WHERE COALESCE(account_type, 'client') != 'archived'")
     clients_count = c.fetchone()[0]
 
-    # Count actual files on disk
+    archived_names = {r[0] for r in c.execute("SELECT name FROM clients WHERE account_type = 'archived'").fetchall()}
+
+    # Count actual files on disk (excluding archived client folders)
     disk_files_count = 0
     if os.path.exists(WORK_DIR):
         for root, dirs, files in os.walk(WORK_DIR):
+            dirs[:] = [d for d in dirs if d not in archived_names]
             disk_files_count += sum(1 for f in files if not f.startswith("~$"))
 
     c.execute("""
@@ -500,6 +519,7 @@ def get_dashboard_stats():
         FROM invoices i
         LEFT JOIN clients c ON c.name = i.client_name
         WHERE (i.status IS NULL OR i.status != 'متقفلة (أرشيف قديم)')
+          AND COALESCE(c.account_type, 'client') != 'archived'
         ORDER BY i.id DESC LIMIT 8
     """)
     recent_invoices = [dict(row) for row in c.fetchall()]
@@ -541,6 +561,7 @@ def get_invoices(client: Optional[str] = None, search: Optional[str] = None, acc
         FROM invoices i
         LEFT JOIN clients c ON c.name = i.client_name
         WHERE (i.status IS NULL OR i.status != 'متقفلة (أرشيف قديم)')
+          AND COALESCE(c.account_type, 'client') != 'archived'
     """
     params = []
     if client:
@@ -1239,6 +1260,7 @@ def get_clients():
         FROM client_payments
         GROUP BY client_name
     ) pay ON c.name = pay.client_name
+    WHERE COALESCE(c.account_type, 'client') != 'archived'
     ORDER BY net_remaining DESC, total_invoiced DESC, c.name ASC
     """)
     rows = [dict(r) for r in c.fetchall()]

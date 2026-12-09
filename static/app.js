@@ -46,8 +46,6 @@ let convSourceInvoice = null;
 
 const SPECIAL_EXCEL_CLIENTS = new Set([
   "الحاج صلاح",
-  "أحمد رضا",
-  "أدهم",
   "صديق جعفر",
   "عيسى",
   "مصطفى شيخون"
@@ -57,9 +55,7 @@ const VIP_PRIORITY_ORDER = [
   "الحاج صلاح",
   "مصطفى شيخون",
   "عيسى",
-  "صديق جعفر",
-  "أحمد رضا",
-  "أدهم"
+  "صديق جعفر"
 ];
 
 function isSupplierAccount(clientOrName) {

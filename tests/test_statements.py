@@ -140,5 +140,25 @@ class StatementVerificationTests(unittest.TestCase):
         self.assertIn("205,228.79", pdf_text)
         doc.close()
 
+    def test_archived_clients_hidden_from_website(self):
+        import server
+        visible_clients = {cl["name"] for cl in server.get_clients()}
+        self.assertNotIn("أحمد رضا", visible_clients)
+        self.assertNotIn("أدهم", visible_clients)
+        self.assertIn("مصطفى شيخون", visible_clients)
+
+        visible_invs = {inv["client_name"] for inv in server.get_invoices()}
+        self.assertNotIn("أحمد رضا", visible_invs)
+        self.assertNotIn("أدهم", visible_invs)
+
+        stats = server.get_dashboard_stats()
+        recent_names = {inv["client_name"] for inv in stats["recent_invoices"]}
+        self.assertNotIn("أحمد رضا", recent_names)
+        self.assertNotIn("أدهم", recent_names)
+
+        # Ensure records are safely preserved in DB as archived
+        rows = self.conn.execute("SELECT name, account_type FROM clients WHERE name IN ('أحمد رضا', 'أدهم')").fetchall()
+        self.assertEqual({r["name"]: r["account_type"] for r in rows}, {"أحمد رضا": "archived", "أدهم": "archived"})
+
 if __name__ == "__main__":
     unittest.main()
