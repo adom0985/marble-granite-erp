@@ -115,5 +115,27 @@ class StatementVerificationTests(unittest.TestCase):
         self.assertIn("181,088.25", text)
         doc.close()
 
+    def test_mostafa_sheikhon_statement(self):
+        c = self.conn.cursor()
+        inv = c.execute("SELECT COUNT(*) cnt, ROUND(SUM(net_amount), 2) tot FROM invoices WHERE client_name = 'مصطفى شيخون' AND status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب')").fetchone()
+        pay = c.execute("SELECT COUNT(*) cnt, ROUND(COALESCE(SUM(amount_egp), 0), 2) tot FROM client_payments WHERE client_name = 'مصطفى شيخون'").fetchone()
+
+        self.assertEqual(inv['cnt'], 2)
+        self.assertEqual(inv['tot'], 126576.40)
+        self.assertEqual(pay['cnt'], 0)
+        self.assertEqual(pay['tot'], 0.0)
+
+        import pymupdf
+        from statement_pdf_generator import generate_client_statement_pdf
+        pdf_bytes = generate_client_statement_pdf("مصطفى شيخون", conn=self.conn)
+        self.assertGreater(len(pdf_bytes), 5000)
+        doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
+        self.assertEqual(len(doc), 1)
+        pdf_text = doc[0].get_text()
+        self.assertIn("27,216.00", pdf_text)
+        self.assertIn("99,360.40", pdf_text)
+        self.assertIn("126,576.40", pdf_text)
+        doc.close()
+
 if __name__ == "__main__":
     unittest.main()

@@ -10,9 +10,12 @@
   <meta name="apple-mobile-web-app-title" content="القرش للرخام">
   <link rel="manifest" href="/static/manifest.json">
   <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/static/style.css?v=overhaul-9">
-  <link rel="stylesheet" href="/static/overhaul.css?v=overhaul-9">
+  <link rel="stylesheet" href="/static/style.css?v=overhaul-10">
+  <link rel="stylesheet" href="/static/overhaul.css?v=overhaul-10">
 </head>
 <body>
 
@@ -149,29 +152,28 @@
           </div>
 
           <div class="topbar-actions">
-            <button type="button" class="btn btn-gold btn-sm" onclick="openSmartOrderModal()" title="إنشاء فاتورة برفع صورة + تعليمات">
-              <i class="fa-solid fa-camera"></i>
-              <span class="hide-mobile">أمر ذكي بالصورة</span>
-            </button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="openMobileLinkModal()" title="الرابط المختصر للموبايل بره البيت">
-              <i class="fa-solid fa-mobile-screen-button"></i>
-              <span class="hide-mobile">رابط الموبايل</span>
-            </button>
-            <button type="button" id="btn-sync-disk" class="btn btn-outline btn-sm" onclick="syncAllDiskFiles()" title="مزامنة وتحديث ملفات الجهاز (I:\خالي أحمد جلال)">
+            <button type="button" id="btn-sync-disk" class="btn btn-outline btn-sm hide-mobile-btn" onclick="syncAllDiskFiles()" title="مزامنة وتحديث ملفات الجهاز (I:\خالي أحمد جلال)">
               <i class="fa-solid fa-hard-drive"></i>
               <span class="hide-mobile">مزامنة الجهاز</span>
             </button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="refreshCurrentView()" title="تحديث البيانات">
-              <i class="fa-solid fa-rotate"></i>
-              <span class="hide-mobile">تحديث</span>
+            <button type="button" class="btn btn-outline btn-sm hide-mobile-btn" onclick="openMobileLinkModal()" title="الرابط المختصر للموبايل بره البيت">
+              <i class="fa-solid fa-mobile-screen-button"></i>
+              <span class="hide-mobile">رابط الموبايل</span>
             </button>
-            <button type="button" class="btn btn-success btn-sm" onclick="openAddPaymentModal()">
+            <button type="button" class="btn btn-outline btn-sm hide-mobile-btn" onclick="refreshCurrentView()" title="تحديث البيانات">
+              <i class="fa-solid fa-rotate"></i>
+            </button>
+            <button type="button" class="btn btn-gold btn-sm" onclick="openSmartOrderModal()" title="إنشاء فاتورة برفع صورة + تعليمات">
+              <i class="fa-solid fa-camera"></i>
+              <span class="hide-mobile">أمر ذكي</span>
+            </button>
+            <button type="button" class="btn btn-success btn-sm hide-mobile-btn" onclick="openAddPaymentModal()">
               <i class="fa-solid fa-plus-circle"></i>
-              <span>تسجيل دفعة</span>
+              <span>دفعة</span>
             </button>
             <button type="button" class="btn btn-primary btn-sm" onclick="openQuickNewInvoice()">
-              <i class="fa-solid fa-file-circle-plus"></i>
-              <span>فاتورة جديدة</span>
+              <i class="fa-solid fa-plus"></i>
+              <span>فاتورة</span>
             </button>
           </div>
         </header>
@@ -610,19 +612,19 @@
                   <i class="fa-solid fa-folder-open"></i>
                   <span>أرشيف الفواتير الكامل</span>
                 </div>
-                <div class="topbar-actions">
+                <div class="header-controls">
                   <div class="search-input-wrap">
                     <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" id="archive-search" class="form-control" placeholder="ابحث برقم الفاتورة، العميل، السائق..." oninput="loadInvoicesArchive()">
+                    <input type="text" id="archive-search" class="form-control" placeholder="ابحث برقم الفاتورة أو العميل..." oninput="loadInvoicesArchive()">
                   </div>
-                  <select id="archive-type-filter" class="form-control" style="width: auto;" onchange="loadInvoicesArchive()">
+                  <select id="archive-type-filter" class="form-control" onchange="loadInvoicesArchive()">
                     <option value="">عملاء وموردون</option>
                     <option value="client">فواتير العملاء فقط</option>
                     <option value="supplier">فواتير الموردين فقط</option>
                   </select>
-                  <select id="archive-status-filter" class="form-control" style="width: auto;" onchange="loadInvoicesArchive()">
+                  <select id="archive-status-filter" class="form-control" onchange="loadInvoicesArchive()">
                     <option value="">كل الحالات</option>
-                    <option value="active">النشطة فقط (داخل الحساب)</option>
+                    <option value="active">النشطة فقط</option>
                     <option value="outside">خارج الحساب فقط</option>
                   </select>
                 </div>
@@ -637,6 +639,7 @@
                   <button type="button" class="filter-pill" data-client="صديق جعفر" onclick="filterArchiveByClient('صديق جعفر')">صديق جعفر</button>
                   <button type="button" class="filter-pill" data-client="أحمد رضا" onclick="filterArchiveByClient('أحمد رضا')">أحمد رضا</button>
                   <button type="button" class="filter-pill" data-client="أدهم" onclick="filterArchiveByClient('أدهم')">أدهم</button>
+                  <button type="button" class="filter-pill" data-client="مصطفى شيخون" onclick="filterArchiveByClient('مصطفى شيخون')">مصطفى شيخون</button>
                 </div>
                 <button type="button" class="btn btn-primary btn-sm" onclick="openQuickNewInvoice()">
                   <i class="fa-solid fa-plus"></i> فاتورة جديدة
@@ -706,19 +709,19 @@
                   <i class="fa-solid fa-users-rectangle"></i>
                   <span>كشوف حسابات العملاء والموردين (محدثة تلقائياً)</span>
                 </div>
-                <div class="topbar-actions">
+                <div class="header-controls">
                   <div class="search-input-wrap">
                     <i class="fa-solid fa-magnifying-glass"></i>
                     <input type="text" id="client-search-input" class="form-control" placeholder="ابحث باسم العميل..." oninput="filterClientsTable()">
                   </div>
-                  <select id="client-statement-select" class="form-control" style="width: auto; min-width: 195px;" onchange="if(this.value) showClientStatement(this.value)">
+                  <select id="client-statement-select" class="form-control" onchange="if(this.value) showClientStatement(this.value)">
                     <option value="">فتح كشف حساب سريع...</option>
                   </select>
                   <button type="button" class="btn btn-success btn-sm" onclick="openAddPaymentModal()">
-                    <i class="fa-solid fa-plus-circle"></i> تسجيل دفعة
+                    <i class="fa-solid fa-plus-circle"></i> دفعة
                   </button>
                   <button type="button" class="btn btn-primary btn-sm" onclick="openAddClientModal()">
-                    <i class="fa-solid fa-user-plus"></i> إضافة عميل / مورد
+                    <i class="fa-solid fa-user-plus"></i> حساب جديد
                   </button>
                 </div>
               </div>
@@ -1414,6 +1417,6 @@
   <!-- Toast Notifications Container -->
   <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=overhaul-9"></script>
+  <script src="/static/app.js?v=overhaul-10"></script>
 </body>
 </html>

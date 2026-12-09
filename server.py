@@ -1380,13 +1380,22 @@ def download_special_file(client_name: str):
     }
     if client_name in mapping:
         folder, filename = mapping[client_name]
-        filepath = os.path.join(WORK_DIR, folder, filename)
-        if not os.path.exists(filepath):
-            bundled = os.path.join(BASE_DIR, "bundled_files", folder, filename)
-            if os.path.exists(bundled):
-                filepath = bundled
-        if os.path.exists(filepath):
-            return FileResponse(filepath, filename=filename, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    else:
+        folder = client_name
+        filename = f"حساب {client_name} - النسخة المطورة 2026.xlsx"
+    filepath = os.path.join(WORK_DIR, folder, filename)
+    if not os.path.exists(filepath):
+        bundled = os.path.join(BASE_DIR, "bundled_files", folder, filename)
+        if os.path.exists(bundled):
+            filepath = bundled
+    if not os.path.exists(filepath):
+        try:
+            from client_statement_sync import sync_client_statement_excel
+            sync_client_statement_excel(client_name)
+        except Exception:
+            pass
+    if os.path.exists(filepath):
+        return FileResponse(filepath, filename=filename, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     raise HTTPException(status_code=404, detail="الملف غير موجود")
 
 @app.get("/api/clients/{client_name}/statement/pdf")
@@ -1490,10 +1499,9 @@ def _sync_client_files_after_payment(client_name: str):
             pdf_bytes = generate_client_statement_pdf(client_name)
             pdf_name = "حساب عيسى.pdf" if client_name == "عيسى" else f"كشف حساب {client_name}.pdf"
             for out_dir in [os.path.join(WORK_DIR, client_name), os.path.join(BASE_DIR, "bundled_files", client_name)]:
-                if os.path.exists(out_dir) or client_name in ["الحاج صلاح", "عيسى", "أحمد رضا", "صديق جعفر", "أدهم"]:
-                    os.makedirs(out_dir, exist_ok=True)
-                    with open(os.path.join(out_dir, pdf_name), "wb") as f:
-                        f.write(pdf_bytes)
+                os.makedirs(out_dir, exist_ok=True)
+                with open(os.path.join(out_dir, pdf_name), "wb") as f:
+                    f.write(pdf_bytes)
         except Exception as e:
             print(f"Error syncing client PDF statement on payment: {e}")
 
