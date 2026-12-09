@@ -338,7 +338,8 @@ def generate_invoice_pdf(invoice_dict, output_path):
     </style>
     """
 
-    outside_html = '<div class="outside-badge-box">فاتورة منفصلة • خارج الحساب</div>' if is_outside else ""
+    show_outside_badge = is_outside and (cur_unit != "دينار") and not bool(invoice_dict.get("hide_outside_badge"))
+    outside_html = '<div class="outside-badge-box">فاتورة منفصلة • خارج الحساب</div>' if show_outside_badge else ""
 
     # Visual L -> R: Left cell = Invoice Pill/Date, Right cell = Brand Title (RTL)
     header_banner = f"""
