@@ -130,32 +130,36 @@ def generate_invoice_pdf(invoice_dict, output_path):
             text-align: left;
             direction: rtl;
         }}
-        .inv-pill {{
+        .inv-pill-box {{
             background-color: #193e60;
             border: 1px solid #c8943a;
             color: #ffffff;
             padding: 4px 10px;
             font-size: 10.5px;
             font-weight: 900;
-            display: inline;
+            text-align: center;
+            direction: rtl;
         }}
-        .outside-badge {{
+        .outside-badge-box {{
             background-color: #fef3c7;
             color: #92400e;
             border: 1px solid #d97706;
-            padding: 2px 7px;
+            padding: 2px 8px;
             font-size: 9px;
             font-weight: 900;
-            display: inline;
+            text-align: center;
+            direction: rtl;
+            margin-top: 4px;
         }}
         .meta-table {{
             margin-bottom: 7px;
             border: 1px solid #cbd5e1;
+            table-layout: fixed;
         }}
         .meta-table td {{
             border: 1px solid #cbd5e1;
-            padding: 4px 7px;
-            font-size: 10px;
+            padding: 4px 6px;
+            font-size: 9.8px;
             text-align: center;
             direction: rtl;
         }}
@@ -163,7 +167,6 @@ def generate_invoice_pdf(invoice_dict, output_path):
             background-color: #f1f5f9;
             color: #334155;
             font-weight: 800;
-            width: 9%;
         }}
         .meta-val {{
             background-color: #ffffff;
@@ -326,17 +329,17 @@ def generate_invoice_pdf(invoice_dict, output_path):
     </style>
     """
 
-    outside_html = '<span class="outside-badge">فاتورة منفصلة • خارج الحساب</span>' if is_outside else ""
+    outside_html = '<div class="outside-badge-box">فاتورة منفصلة • خارج الحساب</div>' if is_outside else ""
 
     # Visual L -> R: Left cell = Invoice Pill/Date, Right cell = Brand Title (RTL)
     header_banner = f"""
     <table class="brand-banner">
         <tr>
-            <td style="text-align:left; width:38%;">
-                <span class="inv-pill">{_esc(inv_date)} &nbsp;|&nbsp; {_esc(inv_no)}</span>
+            <td style="text-align:left; width:35%;">
+                <div class="inv-pill-box">{_esc(inv_no)} &nbsp;|&nbsp; {_esc(inv_date)}</div>
                 {outside_html}
             </td>
-            <td style="text-align:left; direction:rtl; width:62%;">
+            <td style="text-align:left; direction:rtl; width:65%;">
                 <div class="brand-title">القرش للرخام والجرانيت — {_esc(doc_title)}</div>
                 <div class="brand-sub">بيان مقاسات وكميات معتمد • منظومة الإدارة والمحاسبة الشاملة</div>
             </td>
@@ -350,21 +353,21 @@ def generate_invoice_pdf(invoice_dict, output_path):
         <table class="meta-table">
             <tr>
                 <td class="meta-val" style="width:13%; direction:ltr;">{_esc(inv_date)}</td>
-                <td class="meta-lbl">التاريخ</td>
-                <td class="meta-val" style="width:16%; color:#b91c1c;">{_esc(inv_no)}</td>
-                <td class="meta-lbl">رقم الفاتورة</td>
-                <td class="meta-val meta-client" colspan="3" style="width:40%;">{_esc(client_name)}</td>
-                <td class="meta-lbl">{_esc(party_label)}</td>
+                <td class="meta-lbl" style="width:8%;">التاريخ</td>
+                <td class="meta-val" style="width:18%; color:#b91c1c;">{_esc(inv_no)}</td>
+                <td class="meta-lbl" style="width:9%;">رقم الفاتورة</td>
+                <td class="meta-val meta-client" colspan="3" style="width:44%;">{_esc(client_name)}</td>
+                <td class="meta-lbl" style="width:8%;">{_esc(party_label)}</td>
             </tr>
             <tr>
-                <td class="meta-val">{_esc(supervisor)}</td>
-                <td class="meta-lbl">المسؤول</td>
-                <td class="meta-val">{_esc(loading_place or "-")}</td>
-                <td class="meta-lbl">التحميل</td>
-                <td class="meta-val">{_esc(car_no or "-")}</td>
-                <td class="meta-lbl">السيارة</td>
-                <td class="meta-val">{_esc(driver_name or "-")}</td>
-                <td class="meta-lbl">السائق</td>
+                <td class="meta-val" style="width:13%;">{_esc(supervisor)}</td>
+                <td class="meta-lbl" style="width:8%;">المسؤول</td>
+                <td class="meta-val" style="width:18%;">{_esc(loading_place or "-")}</td>
+                <td class="meta-lbl" style="width:9%;">التحميل</td>
+                <td class="meta-val" style="width:17%;">{_esc(car_no or "-")}</td>
+                <td class="meta-lbl" style="width:7%;">السيارة</td>
+                <td class="meta-val" style="width:20%;">{_esc(driver_name or "-")}</td>
+                <td class="meta-lbl" style="width:8%;">السائق</td>
             </tr>
         </table>
         """
@@ -372,14 +375,14 @@ def generate_invoice_pdf(invoice_dict, output_path):
         meta_html = f"""
         <table class="meta-table">
             <tr>
-                <td class="meta-val" style="width:15%;">{_esc(supervisor)}</td>
-                <td class="meta-lbl">المسؤول</td>
-                <td class="meta-val" style="width:14%; direction:ltr;">{_esc(inv_date)}</td>
-                <td class="meta-lbl">التاريخ</td>
-                <td class="meta-val" style="width:16%; color:#b91c1c;">{_esc(inv_no)}</td>
-                <td class="meta-lbl">رقم الفاتورة</td>
-                <td class="meta-val meta-client" style="width:27%;">{_esc(client_name)}</td>
-                <td class="meta-lbl">{_esc(party_label)}</td>
+                <td class="meta-val" style="width:14%;">{_esc(supervisor)}</td>
+                <td class="meta-lbl" style="width:8%;">المسؤول</td>
+                <td class="meta-val" style="width:13%; direction:ltr;">{_esc(inv_date)}</td>
+                <td class="meta-lbl" style="width:7%;">التاريخ</td>
+                <td class="meta-val" style="width:18%; color:#b91c1c;">{_esc(inv_no)}</td>
+                <td class="meta-lbl" style="width:9%;">رقم الفاتورة</td>
+                <td class="meta-val meta-client" style="width:23%;">{_esc(client_name)}</td>
+                <td class="meta-lbl" style="width:8%;">{_esc(party_label)}</td>
             </tr>
         </table>
         """
@@ -420,7 +423,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
 
         return f"""
         <tr style="background-color:{bg};">
-            <td style="font-size:8.5px; color:#64748b;">{_esc(note_str)}</td>
+            <td style="font-size:8.5px; color:#64748b; direction:rtl;">{_esc(note_str)}</td>
             <td style="font-weight:900; color:#0f2942;">{tot:,.2f}</td>
             <td>{p:,.2f}</td>
             <td style="font-weight:800; color:#1e3a5f;">{ar:,.3f}</td>
@@ -569,7 +572,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
             else:
                 bottom_part = f"""
                 </tbody></table>
-                <div style="text-align:center; font-size:9.5px; font-weight:800; color:#475569; margin-top:6px;">
+                <div style="text-align:center; direction:rtl; font-size:9.5px; font-weight:800; color:#475569; margin-top:6px;">
                     يتبع باقي البنود في الصفحة التالية ({p_idx + 1} من {total_pages})
                 </div>
                 """
