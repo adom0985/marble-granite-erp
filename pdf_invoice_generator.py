@@ -51,6 +51,15 @@ def generate_invoice_pdf(invoice_dict, output_path):
     is_outside = "خارج الحساب" in status
     doc_title = "بيان توريد رخام وجرانيت" if is_supplier else "فاتورة مبيعات رخام وجرانيت"
     party_label = "المورد" if is_supplier else "العميل"
+    raw_curr = str(invoice_dict.get("currency") or "").strip()
+    if not raw_curr and "دينار" in general_notes:
+        raw_curr = "دينار"
+    if raw_curr == "دينار":
+        cur_short = "دينار"
+        cur_unit = "دينار"
+    else:
+        cur_short = "ج"
+        cur_unit = "ج.م"
 
     # Truck summary: group ONLY by material name / thickness & free flag
     summary_groups = defaultdict(lambda: {"qty": 0.0, "area": 0.0, "price": 0.0, "total": 0.0, "is_free": False})
@@ -389,12 +398,12 @@ def generate_invoice_pdf(invoice_dict, output_path):
 
     # Visual L -> R columns so Arabic reads R -> L:
     # رقم الطرد (R) -> كود/بلوك -> نوع الخامة -> العدد -> الطول -> العرض -> المسطح -> السعر -> الإجمالي -> ملاحظات (L)
-    table_header = """
+    table_header = f"""
     <thead>
         <tr>
             <th style="width:9%;">ملاحظات</th>
-            <th style="width:12%;">الإجمالي (ج)</th>
-            <th style="width:9%;">السعر (ج)</th>
+            <th style="width:12%;">الإجمالي ({cur_short})</th>
+            <th style="width:9%;">السعر ({cur_short})</th>
             <th style="width:11%;">المسطح (م²)</th>
             <th style="width:7%;">العرض</th>
             <th style="width:7%;">الطول</th>
@@ -440,7 +449,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
     if discount > 0:
         discount_row = f"""
         <tr>
-            <td class="kpi-val" style="color:#047857;">- {discount:,.2f} EGP</td>
+            <td class="kpi-val" style="color:#047857;">- {discount:,.2f} {cur_unit}</td>
             <td class="kpi-lbl">الخصم الممنوح:</td>
         </tr>
         """
@@ -462,7 +471,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
                     </tr>
                     {discount_row}
                     <tr>
-                        <td class="kpi-grand-val">{net_amount:,.2f} ج.م</td>
+                        <td class="kpi-grand-val">{net_amount:,.2f} {cur_unit}</td>
                         <td class="kpi-grand-lbl">صافي الإجمالي المستحق:</td>
                     </tr>
                 </table>
@@ -472,7 +481,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
                     <thead>
                         <tr><th colspan="5" class="sum-title">ملخص الجرار والأصناف (مجمع حسب الخامة)</th></tr>
                         <tr class="sum-sub">
-                            <th style="width:21%;">الإجمالي (ج)</th>
+                            <th style="width:21%;">الإجمالي ({cur_short})</th>
                             <th style="width:15%;">السعر</th>
                             <th style="width:18%;">الأمتار (م²)</th>
                             <th style="width:14%;">الطاولات</th>
@@ -501,7 +510,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
 
     total_row_html = f"""
     <tr class="items-total-row">
-        <td>ج.م</td>
+        <td>{cur_unit}</td>
         <td style="font-size:11.5px;">{net_amount:,.2f}</td>
         <td>—</td>
         <td>{tot_area:,.3f}</td>
