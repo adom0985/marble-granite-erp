@@ -122,8 +122,8 @@ class StatementVerificationTests(unittest.TestCase):
 
         self.assertEqual(inv['cnt'], 3)
         self.assertEqual(inv['tot'], 255228.79)
-        self.assertEqual(pay['cnt'], 0)
-        self.assertEqual(pay['tot'], 0.0)
+        self.assertEqual(pay['cnt'], 1)
+        self.assertEqual(pay['tot'], 50000.0)
 
         import pymupdf
         from statement_pdf_generator import generate_client_statement_pdf
@@ -136,6 +136,8 @@ class StatementVerificationTests(unittest.TestCase):
         self.assertIn("99,360.40", pdf_text)
         self.assertIn("128,652.39", pdf_text)
         self.assertIn("255,228.79", pdf_text)
+        self.assertIn("50,000.00", pdf_text)
+        self.assertIn("205,228.79", pdf_text)
         doc.close()
 
 if __name__ == "__main__":
