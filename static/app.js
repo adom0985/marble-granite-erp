@@ -49,11 +49,13 @@ const SPECIAL_EXCEL_CLIENTS = new Set([
   "أحمد رضا",
   "أدهم",
   "صديق جعفر",
-  "عيسى"
+  "عيسى",
+  "مصطفى شيخون"
 ]);
 
 const VIP_PRIORITY_ORDER = [
   "الحاج صلاح",
+  "مصطفى شيخون",
   "عيسى",
   "صديق جعفر",
   "أحمد رضا",
@@ -537,17 +539,17 @@ function renderDashboardRecentInvoices(invoices) {
 
     return `
       <tr>
-        <td>
+        <td class="cell-nowrap">
           <div class="fw-bold text-primary">${escapeHtml(inv.invoice_no)}</div>
           ${isOutside ? `<span class="badge badge-warning">خارج الحساب</span>` : ""}
         </td>
-        <td>
+        <td class="cell-nowrap">
           <button type="button" class="client-name-link" data-open-stmt="${escapeHtml(inv.client_name)}">
             ${escapeHtml(inv.client_name)}
           </button>
         </td>
-        <td class="text-muted tabular-nums">${escapeHtml(inv.invoice_date)}</td>
-        <td class="fw-bold tabular-nums">${fmtMoney(inv.net_amount)} ج</td>
+        <td class="text-muted tabular-nums cell-nowrap">${escapeHtml(inv.invoice_date)}</td>
+        <td class="fw-bold tabular-nums cell-nowrap">${fmtMoney(inv.net_amount)} ج</td>
         <td class="text-center">
           <div class="action-group">
             <button type="button" class="btn btn-outline btn-icon" title="فتح / تعديل" onclick="viewInvoiceDetail(${inv.id})">
@@ -1510,17 +1512,17 @@ async function loadInvoicesArchive() {
 
       return `
         <tr>
-          <td class="fw-bold text-primary">${escapeHtml(inv.invoice_no)}</td>
-          <td class="tabular-nums text-muted">${escapeHtml(inv.invoice_date)}</td>
-          <td>
+          <td class="fw-bold text-primary cell-nowrap">${escapeHtml(inv.invoice_no)}</td>
+          <td class="tabular-nums text-muted cell-nowrap">${escapeHtml(inv.invoice_date)}</td>
+          <td class="cell-nowrap">
             <button type="button" class="client-name-link" data-archive-client="${escapeHtml(inv.client_name)}">
               ${escapeHtml(inv.client_name)}
             </button>
           </td>
-          <td class="text-muted">${escapeHtml(driverInfo)}</td>
-          <td class="text-center tabular-nums fw-bold">${fmtInt(inv.total_pieces)}</td>
-          <td class="text-center tabular-nums">${fmtArea(inv.total_area)}</td>
-          <td class="text-left tabular-nums fw-bold">${fmtMoney(inv.net_amount)} ج</td>
+          <td class="text-muted" style="max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(driverInfo)}">${escapeHtml(driverInfo)}</td>
+          <td class="text-center tabular-nums fw-bold cell-nowrap">${fmtInt(inv.total_pieces)}</td>
+          <td class="text-center tabular-nums cell-nowrap">${fmtArea(inv.total_area)}</td>
+          <td class="text-left tabular-nums fw-bold cell-nowrap">${fmtMoney(inv.net_amount)} ج</td>
           <td class="text-center">${statusBadge}</td>
           <td class="text-center">
             <div class="action-group">
@@ -1673,28 +1675,28 @@ function renderClientsTable(list) {
               : `<span class="badge badge-primary">عميل</span>`}
             ${(c.outside_count || 0) > 0 ? `<span class="badge badge-warning">+${c.outside_count} خارج الحساب</span>` : ""}
           </div>
-          ${c.phone ? `<div class="text-muted" style="font-size:0.78rem;">${escapeHtml(c.phone)}</div>` : ""}
+          ${c.phone && !/^010000000\d\d$/.test(c.phone.trim()) ? `<div class="text-muted" style="font-size:0.76rem; direction:ltr; display:inline-block;">${escapeHtml(c.phone)}</div>` : ""}
         </td>
-        <td class="text-center tabular-nums fw-bold">${fmtInt(c.invoices_count)}</td>
-        <td class="text-center tabular-nums">${fmtInt(c.total_pieces_count)}</td>
-        <td class="text-left tabular-nums fw-bold">${fmtMoney(c.total_invoiced)}</td>
-        <td class="text-left tabular-nums fw-bold text-success">${fmtMoney(c.total_paid)}</td>
-        <td class="text-left tabular-nums fw-bold ${remClass}">${fmtMoney(rem)} ج.م</td>
-        <td class="text-center">
+        <td class="text-center tabular-nums fw-bold cell-nowrap">${fmtInt(c.invoices_count)}</td>
+        <td class="text-center tabular-nums cell-nowrap">${fmtInt(c.total_pieces_count)}</td>
+        <td class="text-left tabular-nums fw-bold cell-nowrap">${fmtMoney(c.total_invoiced)}</td>
+        <td class="text-left tabular-nums fw-bold text-success cell-nowrap">${fmtMoney(c.total_paid)}</td>
+        <td class="text-left tabular-nums fw-bold cell-nowrap ${remClass}">${fmtMoney(rem)} ج</td>
+        <td class="text-center cell-nowrap">
           <div class="action-group">
             <button type="button" class="btn btn-primary btn-xs" data-c-action="statement" data-client="${safeName}">
-              <i class="fa-solid fa-eye"></i> كشف الحساب
+              <i class="fa-solid fa-eye"></i> كشف
             </button>
-            <a href="${pdfUrl}" target="_blank" class="btn btn-danger-soft btn-xs" title="عرض كشف PDF في تاب جديدة">
-              <i class="fa-solid fa-eye"></i> عرض PDF
+            <a href="${pdfUrl}" target="_blank" class="btn btn-danger-soft btn-icon" title="عرض كشف PDF في تاب جديدة">
+              <i class="fa-solid fa-file-pdf"></i>
             </a>
             <button type="button" class="btn btn-success btn-xs" data-c-action="payment" data-client="${safeName}" title="تسجيل دفعة">
               <i class="fa-solid fa-plus"></i> دفعة
             </button>
-            <button type="button" class="btn btn-outline btn-xs" data-c-action="invoice" data-client="${safeName}" title="فاتورة جديدة">
+            <button type="button" class="btn btn-outline btn-icon" data-c-action="invoice" data-client="${safeName}" title="فاتورة جديدة">
               <i class="fa-solid fa-file-circle-plus"></i>
             </button>
-            <button type="button" class="btn btn-ghost btn-xs" data-c-action="toggle-type" data-client="${safeName}" data-cur-type="${isSupplier ? "supplier" : "client"}" title="${isSupplier ? "تغيير إلى عميل" : "تغيير إلى مورد"}">
+            <button type="button" class="btn btn-ghost btn-icon" data-c-action="toggle-type" data-client="${safeName}" data-cur-type="${isSupplier ? "supplier" : "client"}" title="${isSupplier ? "تغيير إلى عميل" : "تغيير إلى مورد"}">
               <i class="fa-solid fa-repeat"></i>
             </button>
           </div>
@@ -1834,7 +1836,9 @@ async function showClientStatement(clientName) {
     const activeCount = (stmt.active_invoices || []).length;
     const payCount = (stmt.payments || []).length;
     if (subEl) {
-      subEl.textContent = `${activeCount} فاتورة معتمدة • ${payCount} دفعة مسجلة${stmt.phone ? " • " + stmt.phone : ""}`;
+      const cleanPhone = (stmt.phone || "").trim();
+      const showPhone = cleanPhone && !/^010000000\d\d$/.test(cleanPhone);
+      subEl.textContent = `${activeCount} فاتورة معتمدة • ${payCount} دفعة مسجلة${showPhone ? " • " + cleanPhone : ""}`;
     }
 
     const setEl = (id, v) => {
@@ -1956,16 +1960,16 @@ function renderStatementLedgerRows(stmt) {
 
     return `
       <tr class="${rowCls}">
-        <td class="tabular-nums text-muted">${escapeHtml(ev.date)}</td>
-        <td>${typeBadge}</td>
+        <td class="tabular-nums text-muted cell-nowrap">${escapeHtml(ev.date)}</td>
+        <td class="cell-nowrap">${typeBadge}</td>
         <td>
           <div class="fw-bold">${escapeHtml(ev.label)}</div>
-          <div class="text-muted" style="font-size:0.78rem;">${escapeHtml(ev.sub)}</div>
+          <div class="text-muted" style="font-size:0.77rem;">${escapeHtml(ev.sub)}</div>
         </td>
-        <td class="text-left tabular-nums fw-bold">${ev.debit > 0 ? fmtMoney(ev.debit) : "—"}</td>
-        <td class="text-left tabular-nums fw-bold text-success">${ev.credit > 0 ? fmtMoney(ev.credit) : "—"}</td>
-        <td class="text-left tabular-nums fw-bold ${ev.balance > 0 ? "text-danger" : "text-success"}">${fmtMoney(ev.balance)}</td>
-        <td class="text-center no-print">${actionHtml}</td>
+        <td class="text-left tabular-nums fw-bold cell-nowrap">${ev.debit > 0 ? fmtMoney(ev.debit) : "—"}</td>
+        <td class="text-left tabular-nums fw-bold text-success cell-nowrap">${ev.credit > 0 ? fmtMoney(ev.credit) : "—"}</td>
+        <td class="text-left tabular-nums fw-bold cell-nowrap ${ev.balance > 0 ? "text-danger" : "text-success"}">${fmtMoney(ev.balance)}</td>
+        <td class="text-center no-print cell-nowrap">${actionHtml}</td>
       </tr>
     `;
   }).join("");
