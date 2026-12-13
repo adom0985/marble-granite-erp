@@ -83,7 +83,7 @@ body {
 /* --- 3. Dashboard v3 Quick Executive Strip --- */
 .v3-quick-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.85rem;
   margin-bottom: 1.25rem;
 }

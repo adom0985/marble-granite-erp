@@ -286,7 +286,6 @@ function switchTab(targetId) {
   else if (targetId === "clients-pane") loadClientsList();
   else if (targetId === "repository-pane") loadRepository();
   else if (targetId === "prices-pane") renderPricesTab();
-  else if (targetId === "inventory-pane" && typeof loadInventoryPane === "function") loadInventoryPane();
   else if (targetId === "accounting-pane" && typeof loadAccountingPane === "function") loadAccountingPane();
   else if (targetId === "ai-hub-pane" && typeof loadAiHubPane === "function") loadAiHubPane();
 
