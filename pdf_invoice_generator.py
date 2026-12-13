@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import hashlib
 import html
 import os
 from collections import defaultdict
@@ -505,9 +506,21 @@ def generate_invoice_pdf(invoice_dict, output_path):
     </table>
     """
 
+    ver_raw = f"{inv_no}|{inv_date}|{client_name}|{net_amount:.2f}|{tot_area:.3f}"
+    ver_hash = hashlib.sha256(ver_raw.encode("utf-8")).hexdigest()[:10].upper()
+    ver_bars = "".join(
+        f'<span style="display:inline-block; width:{"2px" if int(ch, 16) % 2 else "1px"}; height:11px; background:#0f2942; margin-right:1px;"></span>'
+        for ch in ver_hash * 2
+    )
+    verify_code_html = f'''
+    <div style="margin-top:5px; padding:3px 8px; border-top:1px dashed #cbd5e1; font-size:8px; color:#64748b; text-align:left; direction:rtl;">
+        كود التحقق الرقمي للفاتورة: <strong style="color:#0f2942; direction:ltr;">ALQ-{ver_hash}</strong> &nbsp;|&nbsp; القرش للرخام والجرانيت (بيان معتمد إلكترونياً)
+    </div>
+    '''
     notes_html = ""
     if general_notes and general_notes not in ("-", "حساب الحاج صلاح جديد"):
         notes_html = f'<div class="notes-footer">ملاحظات: {_esc(general_notes)}</div>'
+    notes_html = notes_html + verify_code_html
 
     total_row_html = f"""
     <tr class="items-total-row">

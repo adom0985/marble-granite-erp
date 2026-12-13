@@ -6,7 +6,7 @@ IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ORIGINAL_DB_PATH = os.path.join(BASE_DIR, "data", "marble_erp.db")
 
-DB_VERSION = "2026_12_13_v1"
+DB_VERSION = "2026_12_13_v2"
 if IS_VERCEL:
     os.makedirs("/tmp/data", exist_ok=True)
     DB_PATH = f"/tmp/data/marble_erp_{DB_VERSION}.db"
@@ -202,6 +202,110 @@ def init_db():
     )
     """)
     
+
+    # --- ERP v3.0 Non-Destructive Migrations & Enterprise Tables ---
+    c.execute("PRAGMA table_info(invoices)")
+    inv_cols = [col["name"] for col in c.fetchall()]
+    if "currency" not in inv_cols:
+        c.execute("ALTER TABLE invoices ADD COLUMN currency TEXT DEFAULT 'EGP'")
+    if "exchange_rate" not in inv_cols:
+        c.execute("ALTER TABLE invoices ADD COLUMN exchange_rate REAL DEFAULT 1.0")
+    if "account_group" not in inv_cols:
+        c.execute("ALTER TABLE invoices ADD COLUMN account_group TEXT DEFAULT 'main'")
+    c.execute("UPDATE invoices SET currency = 'دينار' WHERE (currency IS NULL OR currency = 'EGP') AND COALESCE(notes, '') LIKE '%دينار%'")
+    c.execute("UPDATE invoices SET currency = 'EGP' WHERE currency IS NULL OR TRIM(currency) = ''")
+    c.execute("UPDATE invoices SET exchange_rate = 1.0 WHERE exchange_rate IS NULL OR exchange_rate <= 0")
+    c.execute("UPDATE invoices SET account_group = 'outside' WHERE status = 'خارج الحساب' AND (account_group IS NULL OR account_group = 'main')")
+    c.execute("UPDATE invoices SET account_group = 'main' WHERE account_group IS NULL OR TRIM(account_group) = ''")
+
+    c.execute("PRAGMA table_info(client_payments)")
+    pay_cols2 = [col["name"] for col in c.fetchall()]
+    if "account_group" not in pay_cols2:
+        c.execute("ALTER TABLE client_payments ADD COLUMN account_group TEXT DEFAULT 'main'")
+    c.execute("UPDATE client_payments SET account_group = 'outside' WHERE COALESCE(is_outside, 0) = 1")
+    c.execute("UPDATE client_payments SET account_group = 'main' WHERE account_group IS NULL OR TRIM(account_group) = ''")
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS erp_users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        full_name TEXT,
+        role TEXT DEFAULT 'accountant',
+        is_active INTEGER DEFAULT 1,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """)
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT DEFAULT 'admin',
+        role TEXT DEFAULT 'admin',
+        action TEXT NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT,
+        summary TEXT,
+        details_json TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """)
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS blocks_inventory (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        block_code TEXT UNIQUE NOT NULL,
+        material_name TEXT NOT NULL,
+        thickness_cm REAL DEFAULT 1.8,
+        supplier_name TEXT,
+        purchase_date TEXT,
+        cost_egp REAL DEFAULT 0,
+        gross_area_m2 REAL DEFAULT 0,
+        status TEXT DEFAULT 'نشط',
+        notes TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """)
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS slab_wastage (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        block_code TEXT,
+        material_name TEXT NOT NULL,
+        length REAL NOT NULL,
+        width REAL NOT NULL,
+        qty REAL DEFAULT 1,
+        area REAL NOT NULL,
+        reason TEXT DEFAULT 'كسر / مستبعد',
+        record_date TEXT,
+        notes TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """)
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS client_price_lists (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_name TEXT NOT NULL,
+        material_name TEXT NOT NULL,
+        custom_price REAL NOT NULL,
+        currency TEXT DEFAULT 'EGP',
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(client_name, material_name)
+    )
+    """)
+
+    c.execute("""
+    CREATE TABLE IF NOT EXISTS accounting_periods (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        period_ym TEXT UNIQUE NOT NULL,
+        is_locked INTEGER DEFAULT 0,
+        locked_by TEXT,
+        locked_at TEXT,
+        notes TEXT
+    )
+    """)
+
     conn.commit()
     conn.close()
 

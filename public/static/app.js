@@ -285,6 +285,9 @@ function switchTab(targetId) {
   else if (targetId === "clients-pane") loadClientsList();
   else if (targetId === "repository-pane") loadRepository();
   else if (targetId === "prices-pane") renderPricesTab();
+  else if (targetId === "inventory-pane" && typeof loadInventoryPane === "function") loadInventoryPane();
+  else if (targetId === "accounting-pane" && typeof loadAccountingPane === "function") loadAccountingPane();
+  else if (targetId === "ai-hub-pane" && typeof loadAiHubPane === "function") loadAiHubPane();
 
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -889,6 +892,9 @@ function getCurrentInvoicePayload() {
     supervisor: (document.getElementById("meta-supervisor")?.value || "").trim(),
     discount: parseFloat(document.getElementById("meta-discount")?.value) || 0,
     paid_amount: parseFloat(document.getElementById("meta-paid")?.value) || 0,
+    currency: document.getElementById("meta-currency")?.value || "EGP",
+    account_group: document.getElementById("meta-account-group")?.value || "main",
+    status: (document.getElementById("meta-account-group")?.value === "outside") ? "خارج الحساب" : "معتمدة",
     notes: (document.getElementById("meta-notes")?.value || "").trim(),
     items
   };
@@ -2537,6 +2543,7 @@ async function submitPayment() {
         currency,
         exchange_rate: exchangeRate,
         payment_method: paymentMethod,
+        is_outside: document.getElementById("pay-is-outside")?.value === "1",
         notes
       })
     });

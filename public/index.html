@@ -58,6 +58,7 @@
   <datalist id="clients-datalist"></datalist>
 
   <!-- ==================== MAIN APPLICATION SHELL ==================== -->
+  <div id="v3-offline-banner" style="display:none; position:fixed; bottom:12px; left:12px; z-index:9999; background:#b45309; color:#fff; padding:8px 14px; border-radius:999px; font-size:12px; font-weight:800; box-shadow:0 4px 14px rgba(0,0,0,0.25); align-items:center; gap:6px;"><i class="fa-solid fa-wifi"></i> وضع أوفلاين نشط — التعديلات تُحفظ محلياً وتتزامن عند عودة الإنترنت</div>
   <div id="app-wrapper" style="display: none;">
     <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="toggleMobileSidebar(false)"></div>
 
@@ -105,6 +106,23 @@
           <button type="button" class="nav-tab-btn" data-tab="prices-pane">
             <i class="fa-solid fa-tags"></i>
             <span>قائمة الأسعار والخامات</span>
+          </button>
+
+          <div class="nav-section-label">الإدارة المتقدمة (v3.0)</div>
+
+          <button type="button" class="nav-tab-btn" data-tab="inventory-pane">
+            <i class="fa-solid fa-cubes"></i>
+            <span>المخزون والبلوكات</span>
+          </button>
+
+          <button type="button" class="nav-tab-btn" data-tab="accounting-pane">
+            <i class="fa-solid fa-scale-balanced"></i>
+            <span>المحاسبة وأعمار الديون</span>
+          </button>
+
+          <button type="button" class="nav-tab-btn" data-tab="ai-hub-pane">
+            <i class="fa-solid fa-robot"></i>
+            <span>المساعد الذكي والمقارنة</span>
           </button>
         </nav>
 
@@ -517,6 +535,21 @@
                 </table>
               </div>
 
+              <!-- v3 Currency & Account Group Controls -->
+              <div class="sheet-notes-row" style="gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+                <label for="meta-currency"><i class="fa-solid fa-coins"></i> العملة:</label>
+                <select id="meta-currency" class="form-control" style="max-width:160px;">
+                  <option value="EGP">جنيه مصري (ج.م)</option>
+                  <option value="دينار">دينار</option>
+                  <option value="USD">دولار (USD)</option>
+                </select>
+                <label for="meta-account-group"><i class="fa-solid fa-layer-group"></i> نطاق الحساب:</label>
+                <select id="meta-account-group" class="form-control" style="max-width:240px;">
+                  <option value="main">الحساب الرئيسي للعميل</option>
+                  <option value="outside">حساب منفصل خارج الحساب (فولاكوس / مستقل)</option>
+                </select>
+              </div>
+
               <!-- Notes Bar -->
               <div class="sheet-notes-row">
                 <label for="meta-notes"><i class="fa-regular fa-note-sticky"></i> ملاحظات الفاتورة:</label>
@@ -849,6 +882,291 @@
             </div>
           </section>
 
+
+          <!-- ==================== PANE 7: INVENTORY, BLOCKS & PRICE LISTS ==================== -->
+          <section id="inventory-pane" class="tab-pane" style="display: none;">
+            <div class="kpi-grid" style="margin-bottom:1rem;">
+              <div class="kpi-card">
+                <div class="kpi-meta"><span class="stat-label">إجمالي البلوكات المسجلة</span><strong id="v3-inv-blocks-cnt" class="tabular-nums">0</strong></div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-meta"><span class="stat-label">الأمتار المباعة من البلوكات</span><strong id="v3-inv-sold-area" class="tabular-nums text-primary">0.000 م²</strong></div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-meta"><span class="stat-label">الشرائح المكسورة / المستبعدة</span><strong id="v3-inv-waste-area" class="tabular-nums text-danger">0.000 م²</strong></div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-meta"><span class="stat-label">تنبيهات انخفاض المخزون</span><strong id="v3-inv-low-cnt" class="tabular-nums">0</strong></div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom:1rem;">
+              <div class="card-header">
+                <h3><i class="fa-solid fa-cubes text-primary"></i> تتبّع البلوكات ومخزون الساحة (من البلوك للعميل)</h3>
+              </div>
+              <div class="card-body">
+                <form onsubmit="submitBlockForm(event)" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; margin-bottom:12px;">
+                  <input id="v3-blk-code" class="form-control" placeholder="كود البلوك * (1.8/4/700)" required>
+                  <input id="v3-blk-mat" class="form-control" list="materials-datalist" placeholder="نوع الخامة *" required>
+                  <input id="v3-blk-th" type="number" step="0.1" class="form-control" placeholder="السماكة (سم)" value="1.8">
+                  <input id="v3-blk-sup" class="form-control" placeholder="المورد">
+                  <input id="v3-blk-gross" type="number" step="0.1" class="form-control" placeholder="مسطح البلوك الكلي (م²)">
+                  <input id="v3-blk-cost" type="number" step="1" class="form-control" placeholder="تكلفة البلوك (ج)">
+                  <input id="v3-blk-notes" class="form-control" placeholder="ملاحظات">
+                  <button type="submit" class="btn btn-primary"><i class="fa-solid fa-plus"></i> حفظ البلوك</button>
+                </form>
+                <div class="table-responsive">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>كود البلوك</th>
+                        <th>الخامة</th>
+                        <th>المباع (شرائح / م²)</th>
+                        <th>الهالك / الكسر</th>
+                        <th>المتبقي بالمخزون</th>
+                        <th>نسبة الاستفادة</th>
+                        <th>إيراد البلوك</th>
+                        <th>العملاء</th>
+                        <th>الحالة</th>
+                      </tr>
+                    </thead>
+                    <tbody id="v3-blocks-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:1rem; margin-bottom:1rem;">
+              <div class="card">
+                <div class="card-header"><h3><i class="fa-solid fa-burst text-danger"></i> الشرائح المكسورة والمستبعدة</h3></div>
+                <div class="card-body">
+                  <form onsubmit="submitWastageForm(event)" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:6px; margin-bottom:10px;">
+                    <input id="v3-wst-blk" class="form-control" placeholder="كود البلوك">
+                    <input id="v3-wst-mat" class="form-control" list="materials-datalist" placeholder="الخامة *" required>
+                    <input id="v3-wst-qty" type="number" step="1" class="form-control" value="1" placeholder="العدد">
+                    <input id="v3-wst-len" type="number" step="0.01" class="form-control" placeholder="الطول (م) *" required>
+                    <input id="v3-wst-wid" type="number" step="0.01" class="form-control" placeholder="العرض (م) *" required>
+                    <input id="v3-wst-reason" class="form-control" placeholder="السبب (كسر / مستبعد)">
+                    <button type="submit" class="btn btn-danger-soft"><i class="fa-solid fa-plus"></i> تسجيل</button>
+                  </form>
+                  <div class="table-responsive">
+                    <table class="data-table">
+                      <thead><tr><th>التاريخ</th><th>البلوك</th><th>الخامة</th><th>المقاس</th><th>المسطح</th><th>السبب</th><th>حذف</th></tr></thead>
+                      <tbody id="v3-wastage-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header"><h3><i class="fa-solid fa-tag text-primary"></i> قوائم الأسعار الخاصة لكل عميل</h3></div>
+                <div class="card-body">
+                  <form onsubmit="submitPriceListForm(event)" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:6px; margin-bottom:10px;">
+                    <input id="v3-pl-client" class="form-control" list="clients-datalist" placeholder="اسم العميل *" required>
+                    <input id="v3-pl-mat" class="form-control" list="materials-datalist" placeholder="الخامة *" required>
+                    <input id="v3-pl-price" type="number" step="0.5" class="form-control" placeholder="السعر *" required>
+                    <select id="v3-pl-curr" class="form-control"><option value="EGP">ج.م</option><option value="دينار">دينار</option><option value="USD">دولار</option></select>
+                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> حفظ السعر</button>
+                  </form>
+                  <div class="table-responsive">
+                    <table class="data-table">
+                      <thead><tr><th>العميل</th><th>الخامة</th><th>السعر المتفق عليه</th><th>العملة</th><th>حذف</th></tr></thead>
+                      <tbody id="v3-pricelist-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h3><i class="fa-solid fa-chart-column text-primary"></i> مبيعات الأصناف والخامات الأكثر طلباً</h3></div>
+              <div class="card-body">
+                <div class="table-responsive">
+                  <table class="data-table">
+                    <thead><tr><th>الخامة</th><th>الفواتير</th><th>الشرائح</th><th>إجمالي الأمتار</th><th>متوسط السعر</th><th>إجمالي المبيعات</th></tr></thead>
+                    <tbody id="v3-mat-sales-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== PANE 8: ACCOUNTING, AGING, SECURITY & BACKUP ==================== -->
+          <section id="accounting-pane" class="tab-pane" style="display: none;">
+            <div class="card" style="margin-bottom:1rem; background:linear-gradient(135deg,#0f2942,#1b4269); color:#fff;">
+              <div class="card-body" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div>
+                  <h3 style="margin:0; color:#fff;"><i class="fa-solid fa-crown" style="color:#e8c47a;"></i> ملخص المالك اليومي والتقارير المحاسبية المعتمدة</h3>
+                  <small style="color:#cbd5e1;">قيد مزدوج • أعمار الديون • إقفال شهري • نسخ احتياطي • صلاحيات (بدون نظام ضرائب)</small>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <a id="v3-owner-digest-wa" href="#" target="_blank" class="btn btn-whatsapp btn-sm">
+                    <i class="fa-brands fa-whatsapp"></i> إرسال ملخص المالك للواتساب
+                  </a>
+                  <button type="button" class="btn btn-gold btn-sm" onclick="loadAccountingPane()">
+                    <i class="fa-solid fa-rotate"></i> تحديث الأرقام
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="kpi-grid" style="margin-bottom:1rem;">
+              <div class="kpi-card"><div class="kpi-meta"><span class="stat-label">إجمالي المبيعات (رئيسي + فولاكوس)</span><strong id="v3-pnl-rev" class="tabular-nums text-primary">0.00 ج.م</strong></div></div>
+              <div class="kpi-card"><div class="kpi-meta"><span class="stat-label">إجمالي التحصيل الواصل</span><strong id="v3-pnl-col" class="tabular-nums text-success">0.00 ج.م</strong></div></div>
+              <div class="kpi-card"><div class="kpi-meta"><span class="stat-label">توريدات الموردين والمصانع والمصروفات</span><strong id="v3-pnl-cost" class="tabular-nums text-danger">0.00 ج.م</strong></div></div>
+              <div class="kpi-card"><div class="kpi-meta"><span class="stat-label">صافي التدفق النقدي</span><strong id="v3-pnl-cash" class="tabular-nums">0.00 ج.م</strong></div></div>
+            </div>
+
+            <div class="card" style="margin-bottom:1rem;">
+              <div class="card-header">
+                <h3><i class="fa-solid fa-clock-rotate-left text-danger"></i> لوحة أعمار الديون وتنبيهات التأخر</h3>
+              </div>
+              <div class="card-body">
+                <div class="table-responsive">
+                  <table class="data-table">
+                    <thead>
+                      <tr><th>العميل</th><th>إجمالي المتبقي</th><th>0–15 يوم</th><th>16–30 يوم</th><th>31–60 يوم</th><th>+60 يوم</th><th>درجة الخطورة</th><th>تذكير واتساب</th></tr>
+                    </thead>
+                    <tbody id="v3-aging-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:1rem; margin-bottom:1rem;">
+              <div class="card">
+                <div class="card-header"><h3><i class="fa-solid fa-scale-balanced text-primary"></i> ميزان المراجعة (القيد المزدوج)</h3></div>
+                <div class="card-body">
+                  <div id="v3-currencies-wrap" style="margin-bottom:10px; display:flex; gap:6px; flex-wrap:wrap;"></div>
+                  <div class="table-responsive">
+                    <table class="data-table">
+                      <thead><tr><th>الحساب</th><th>مدين (ج.م)</th><th>دائن (ج.م)</th></tr></thead>
+                      <tbody id="v3-tb-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header"><h3><i class="fa-solid fa-truck-field text-primary"></i> مطابقة حسابات الموردين &amp; الإقفال الشهري</h3></div>
+                <div class="card-body">
+                  <div class="table-responsive" style="margin-bottom:12px;">
+                    <table class="data-table">
+                      <thead><tr><th>المورد</th><th>الفواتير</th><th>إجمالي التوريد</th><th>المدفوع</th><th>المتبقي له</th></tr></thead>
+                      <tbody id="v3-suppliers-tbody"></tbody>
+                    </table>
+                  </div>
+                  <h4 style="margin:8px 0 6px; font-size:13px;"><i class="fa-solid fa-lock text-danger"></i> الإقفال الشهري (منع التعديل في الشهور المقفولة)</h4>
+                  <div class="table-responsive">
+                    <table class="data-table">
+                      <thead><tr><th>الشهر</th><th>الحالة</th><th>آخر إجراء</th><th>تحكم</th></tr></thead>
+                      <tbody id="v3-periods-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom:1rem;">
+              <div class="card-header"><h3><i class="fa-solid fa-shield-halved text-primary"></i> أمان البيانات، النسخ الاحتياطي والصلاحيات</h3></div>
+              <div class="card-body">
+                <div id="v3-persistence-status" style="padding:10px 12px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; margin-bottom:12px;"></div>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:1rem;">
+                  <div>
+                    <h4 style="margin:0 0 8px; font-size:13px;"><i class="fa-solid fa-users-gear"></i> المستخدمون والصلاحيات (مدير / محاسب / عرض)</h4>
+                    <form onsubmit="submitNewUserForm(event)" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:6px; margin-bottom:10px;">
+                      <input id="v3-u-name" class="form-control" placeholder="اسم المستخدم *" required>
+                      <input id="v3-u-full" class="form-control" placeholder="الاسم الكامل">
+                      <input id="v3-u-pass" type="password" class="form-control" placeholder="كلمة المرور *" required>
+                      <select id="v3-u-role" class="form-control">
+                        <option value="accountant">محاسب</option>
+                        <option value="viewer">عرض فقط</option>
+                        <option value="admin">مدير</option>
+                      </select>
+                      <button type="submit" class="btn btn-primary btn-xs">إضافة</button>
+                    </form>
+                    <table class="data-table">
+                      <thead><tr><th>المستخدم</th><th>الاسم</th><th>الصلاحية</th><th>إجراء</th></tr></thead>
+                      <tbody id="v3-users-tbody"></tbody>
+                    </table>
+                  </div>
+                  <div>
+                    <h4 style="margin:0 0 8px; font-size:13px;"><i class="fa-solid fa-list-check"></i> سجل التدقيق والتعديلات (Audit Log)</h4>
+                    <div class="table-responsive" style="max-height:260px; overflow-y:auto;">
+                      <table class="data-table">
+                        <thead><tr><th>الوقت</th><th>المستخدم</th><th>الإجراء</th><th>التفاصيل</th></tr></thead>
+                        <tbody id="v3-audit-tbody"></tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== PANE 9: AI ASSISTANT, ANOMALY DETECTOR & COMPARATOR ==================== -->
+          <section id="ai-hub-pane" class="tab-pane" style="display: none;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:1rem; margin-bottom:1rem;">
+              <div class="card">
+                <div class="card-header"><h3><i class="fa-solid fa-robot text-primary"></i> مساعد القرش الذكي (اسأل بالعربي من بياناتك الحية)</h3></div>
+                <div class="card-body">
+                  <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+                    <button type="button" class="btn btn-outline btn-xs" onclick="askAiAssistant('كام باقي على الحاج صلاح في الفولاكوس؟')">فولاكوس الحاج صلاح؟</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="askAiAssistant('أكتر عميل متأخر؟')">أكتر عميل متأخر؟</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="askAiAssistant('حساب مصطفى شيخون')">حساب مصطفى شيخون</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="askAiAssistant('ملخص المبيعات والمخزون')">ملخص المبيعات</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="askAiAssistant('كشف الأخطاء الشاذة')">كشف الأخطاء</button>
+                  </div>
+                  <div id="v3-ai-chat-feed" style="min-height:180px; max-height:300px; overflow-y:auto; padding:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; margin-bottom:10px;">
+                    <div style="color:#64748b; font-size:13px;">👋 اسألني أي سؤال بالعربي عن أرصدة العملاء، الفولاكوس، الموردين، المخزون، أو التأخيرات وسأجاوبك فوراً من قاعدة البيانات الحية.</div>
+                  </div>
+                  <div style="display:flex; gap:8px;">
+                    <input id="v3-ai-input" class="form-control" placeholder="مثال: كام باقي على الحاج صلاح؟" onkeydown="if(event.key==='Enter') askAiAssistant()">
+                    <button type="button" class="btn btn-primary" onclick="askAiAssistant()"><i class="fa-solid fa-paper-plane"></i> اسأل</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+                  <h3><i class="fa-solid fa-radar text-danger"></i> كاشف الأخطاء والشذوذ التلقائي</h3>
+                  <div style="display:flex; gap:6px; align-items:center;">
+                    <span id="v3-anomaly-count" class="badge badge-warning">0 تنبيه</span>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="loadAnomaliesList()"><i class="fa-solid fa-rotate"></i> فحص</button>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div id="v3-anomalies-list" style="max-height:340px; overflow-y:auto;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><h3><i class="fa-solid fa-ruler-combined text-primary"></i> مقارنة فاتورة الكمبيوتر بالقياس اليدوي واقتراح الزيادة الطبيعية</h3></div>
+              <div class="card-body">
+                <form onsubmit="runMeasurementCompare(event)">
+                  <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; margin-bottom:10px;">
+                    <input id="v3-cmp-mat" class="form-control" list="materials-datalist" value="رويال 1.8سم" placeholder="اسم الخامة">
+                    <input id="v3-cmp-width" type="number" step="0.01" class="form-control" value="0.80" placeholder="العرض (م)">
+                    <input id="v3-cmp-price" type="number" step="1" class="form-control" value="360" placeholder="سعر المتر (ج)">
+                  </div>
+                  <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px; margin-bottom:10px;">
+                    <div>
+                      <label class="form-label">أطوال فاتورة الكمبيوتر (سطر لكل شريحة أو العدد*الطول مثل: 19*2.75)</label>
+                      <textarea id="v3-cmp-comp" class="form-control" rows="5" placeholder="36*2.35&#10;19*2.75&#10;13*2.80"></textarea>
+                    </div>
+                    <div>
+                      <label class="form-label">أطوال ورقة القياس اليدوي (بالمتر أو السنتيمتر، يدعم الكسر مثل 198+100)</label>
+                      <textarea id="v3-cmp-hand" class="form-control" rows="5" placeholder="300&#10;309&#10;308&#10;198+100"></textarea>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-gold"><i class="fa-solid fa-calculator"></i> احسب الفرق ومعدل الزيادة الطبيعي</button>
+                </form>
+                <div id="v3-cmp-result" style="display:none; margin-top:12px;"></div>
+              </div>
+            </div>
+          </section>
+
         </main>
       </div>
     </div>
@@ -1058,6 +1376,13 @@
                 <option value="تحويل بنكي">تحويل بنكي</option>
                 <option value="شيك">شيك</option>
                 <option value="حوالة">حوالة</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="pay-is-outside">توجيه الدفعة</label>
+              <select id="pay-is-outside" class="form-control">
+                <option value="0">الحساب الرئيسي للعميل</option>
+                <option value="1">حساب منفصل خارج الحساب (فولاكوس)</option>
               </select>
             </div>
             <div class="form-group">
@@ -1453,5 +1778,6 @@
   <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
 
   <script src="/static/app.js?v=overhaul-10"></script>
+  <script src="/static/v3_ui.js?v=v3-1"></script>
 </body>
 </html>

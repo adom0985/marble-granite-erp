@@ -15,9 +15,11 @@ from database import get_connection, init_db
 from excel_exporter import create_invoice_excel
 from pdf_invoice_generator import generate_invoice_pdf
 from statement_pdf_generator import generate_client_statement_pdf, generate_outside_account_statement_pdf
-from auth import authenticate_user, create_auth_token, verify_auth_token, extract_token_from_request
+from auth import authenticate_user, authenticate_user_with_role, create_auth_token, verify_auth_token, extract_token_from_request
+from erp_v3_router import router as v3_router, assert_period_open, log_audit, get_actor, require_role
 
 app = FastAPI(title="نظام إدارة وفواتير ومستودع ملفات الرخام والجرانيت", version="6.0")
+app.include_router(v3_router)
 
 @app.middleware("http")
 async def security_and_routing_middleware(request: Request, call_next):
@@ -35,7 +37,7 @@ async def security_and_routing_middleware(request: Request, call_next):
 
     # 3. Public paths whitelist (Home, login, favicon, static files)
     is_public = (
-        p in ("/", "/index.html", "/index", "/favicon.ico") or
+        p in ("/", "/index.html", "/index", "/favicon.ico", "/manifest.json", "/sw.js") or
         "auth/login" in p or
         (subpath and "auth/login" in subpath) or
         request.url.path in ("/", "/index.html", "/index", "/favicon.ico") or
@@ -100,6 +102,10 @@ class InvoiceCreateModel(BaseModel):
     supervisor: Optional[str] = ""
     discount: Optional[float] = 0
     paid_amount: Optional[float] = 0
+    currency: Optional[str] = "EGP"
+    exchange_rate: Optional[float] = 1.0
+    account_group: Optional[str] = "main"
+    status: Optional[str] = "معتمدة"
     notes: Optional[str] = ""
     items: List[InvoiceItemModel]
 
@@ -224,11 +230,12 @@ class LoginRequest(BaseModel):
 @app.post("/api/auth/login")
 @app.post("/auth/login")
 def login_endpoint(data: LoginRequest):
-    user = authenticate_user(data.username, data.password)
-    if not user:
+    auth_res = authenticate_user_with_role(data.username, data.password)
+    if not auth_res:
         raise HTTPException(status_code=401, detail="اسم المستخدم أو كلمة المرور غير صحيحة")
-    token = create_auth_token(user)
-    resp = JSONResponse(content={"status": "success", "token": token, "username": user})
+    user, user_role = auth_res
+    token = create_auth_token(user, role=user_role)
+    resp = JSONResponse(content={"status": "success", "token": token, "username": user, "role": user_role})
     resp.set_cookie(
         key="auth_token",
         value=token,
@@ -246,7 +253,7 @@ def check_auth(request: Request):
     payload = verify_auth_token(token)
     if not payload:
         raise HTTPException(status_code=401, detail="غير مصرح")
-    return {"status": "authenticated", "username": payload["sub"]}
+    return {"status": "authenticated", "username": payload["sub"], "role": payload.get("role", "admin")}
 
 @app.post("/api/auth/logout")
 @app.post("/auth/logout")
@@ -657,17 +664,22 @@ def create_invoice(data: InvoiceCreateModel):
     net_amt = round(tot_amount - (data.discount or 0), 2)
     rem_amt = round(net_amt - (data.paid_amount or 0), 2)
 
+    assert_period_open(data.invoice_date, conn=conn)
+    inv_currency = (data.currency or "EGP").strip() or "EGP"
+    inv_rate = float(data.exchange_rate or 1.0)
+    inv_group = (data.account_group or "main").strip() or "main"
+    inv_status = "خارج الحساب" if (inv_group == "outside" or (data.status or "").strip() == "خارج الحساب") else (data.status or "معتمدة")
     try:
         c.execute("""
         INSERT INTO invoices (
             invoice_no, invoice_date, client_name, driver_name, car_no,
             loading_place, supervisor, total_pieces, total_area, total_amount,
-            discount, net_amount, paid_amount, remaining_amount, notes
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            discount, net_amount, paid_amount, remaining_amount, currency, exchange_rate, account_group, status, notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             data.invoice_no, data.invoice_date, data.client_name, data.driver_name, data.car_no,
             data.loading_place, data.supervisor, tot_qty, round(tot_area, 3), tot_amount,
-            data.discount, net_amt, data.paid_amount, rem_amt, data.notes
+            data.discount, net_amt, data.paid_amount, rem_amt, inv_currency, inv_rate, inv_group, inv_status, data.notes
         ))
         inv_id = c.lastrowid
 
@@ -690,6 +702,7 @@ def create_invoice(data: InvoiceCreateModel):
             VALUES (?, ?, ?, ?, ?, ?)
             """, (data.client_name, inv_id, data.invoice_date, data.paid_amount, data.paid_amount, f"دفعة نقدية مع الفاتورة رقم {data.invoice_no}"))
 
+        log_audit("create", "invoice", inv_id, f"إنشاء فاتورة {data.invoice_no} للعميل {data.client_name} ({net_amt:,.2f} {inv_currency})", conn=conn)
         conn.commit()
     except sqlite3.IntegrityError as e:
         conn.close()
@@ -1575,12 +1588,16 @@ def _sync_client_files_after_payment(client_name: str):
 def add_payment(p: PaymentCreateModel):
     conn = get_connection()
     c = conn.cursor()
+    assert_period_open(p.payment_date, conn=conn)
     amount_egp = round(p.amount * (p.exchange_rate or 1.0), 2)
+    is_out_int = 1 if p.is_outside else 0
+    acc_grp = "outside" if is_out_int else "main"
     c.execute("""
-    INSERT INTO client_payments (client_name, invoice_id, payment_date, amount, currency, exchange_rate, amount_egp, payment_method, is_outside, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (p.client_name, p.invoice_id, p.payment_date, p.amount, p.currency, p.exchange_rate, amount_egp, p.payment_method, 1 if p.is_outside else 0, p.notes))
+    INSERT INTO client_payments (client_name, invoice_id, payment_date, amount, currency, exchange_rate, amount_egp, payment_method, is_outside, account_group, notes)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (p.client_name, p.invoice_id, p.payment_date, p.amount, p.currency, p.exchange_rate, amount_egp, p.payment_method, is_out_int, acc_grp, p.notes))
     payment_id = c.lastrowid
+    log_audit("create", "payment", payment_id, f"تسجيل دفعة {amount_egp:,.2f} ج.م لـ {p.client_name} ({'خارج الحساب' if is_out_int else 'رئيسي'})", conn=conn)
     conn.commit()
     conn.close()
 
@@ -1594,12 +1611,14 @@ def add_payment(p: PaymentCreateModel):
 def delete_payment(payment_id: int):
     conn = get_connection()
     c = conn.cursor()
-    row = c.execute("SELECT client_name FROM client_payments WHERE id = ?", (payment_id,)).fetchone()
+    row = c.execute("SELECT client_name, payment_date, amount_egp FROM client_payments WHERE id = ?", (payment_id,)).fetchone()
     if not row:
         conn.close()
         raise HTTPException(status_code=404, detail="الدفعة غير موجودة")
+    assert_period_open(row["payment_date"], conn=conn)
     client_name = row["client_name"]
     c.execute("DELETE FROM client_payments WHERE id = ?", (payment_id,))
+    log_audit("delete", "payment", payment_id, f"حذف دفعة #{payment_id} ({row['amount_egp']:,.2f} ج.م - {client_name})", conn=conn)
     conn.commit()
     conn.close()
 
