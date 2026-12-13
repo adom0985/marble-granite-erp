@@ -354,6 +354,7 @@
             : `<tr><td colspan="5" class="empty-state">لا يوجد موردون</td></tr>`;
         }
 
+        if (typeof renderMonthlyBarsChart === "function") renderMonthlyBarsChart(ov.monthly || []);
         const curBody = document.getElementById("v3-currencies-wrap");
         if (curBody) {
           curBody.innerHTML = (ov.currencies || []).map((c) =>
@@ -379,6 +380,7 @@
       const data = await res.json();
       const tbody = document.getElementById("v3-aging-tbody");
       if (!tbody) return;
+      if (typeof renderAgingVisualBar === "function") renderAgingVisualBar(data.summary_buckets, data.total_receivables);
       const rows = data.clients || [];
       if (!rows.length) {
         tbody.innerHTML = `<tr><td colspan="8" class="empty-state">لا توجد مديونيات متأخرة</td></tr>`;
@@ -691,4 +693,103 @@
     updateOfflineBanner();
     loadPriceListsData();
   }, 1500);
+
+  // --- v3.0 UI Overhaul: Visual Charts, Sub-Tabs, Floating AI Drawer & Mobile Nav ---
+  window.switchV3AccSubtab = function (panelId, btn) {
+    document.querySelectorAll(".v3-acc-subpanel").forEach((el) => {
+      el.style.display = el.id === panelId ? "block" : "none";
+    });
+    document.querySelectorAll(".v3-subtab-btn").forEach((b) => b.classList.remove("active"));
+    if (btn) btn.classList.add("active");
+  };
+
+  window.toggleQuickAiDrawer = function (force) {
+    const dr = document.getElementById("v3-ai-drawer");
+    if (!dr) return;
+    const isOpen = typeof force === "boolean" ? force : !dr.classList.contains("open");
+    dr.classList.toggle("open", isOpen);
+    if (isOpen) document.getElementById("v3-quick-ai-input")?.focus();
+  };
+
+  window.askQuickAi = async function (preset) {
+    const inp = document.getElementById("v3-quick-ai-input");
+    const q = (preset || inp?.value || "").trim();
+    if (!q) return;
+    if (inp && !preset) inp.value = "";
+    const feed = document.getElementById("v3-quick-ai-feed");
+    if (feed) {
+      feed.innerHTML += `<div style="background:#e8f0f8; padding:8px 11px; border-radius:10px; margin-bottom:7px; font-weight:800; font-size:12.5px; color:#0f2942;">👤 ${esc(q)}</div>`;
+    }
+    try {
+      const res = await fetch("/api/ai/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.detail || "تعذر الإجابة");
+      const formatted = esc(d.answer || "").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>");
+      const act = d.action_url
+        ? `<div style="margin-top:6px;"><a href="${typeof buildDownloadUrl === "function" ? buildDownloadUrl(d.action_url) : d.action_url}" target="_blank" class="btn btn-danger-soft btn-xs"><i class="fa-solid fa-file-pdf"></i> ${esc(d.action_label || "فتح PDF")}</a></div>`
+        : "";
+      if (feed) {
+        feed.innerHTML += `<div style="background:#fff; border:1px solid #cbd5e1; border-right:3px solid #c8943a; padding:9px 11px; border-radius:10px; margin-bottom:9px; font-size:12.5px; line-height:1.65;">🤖 ${formatted}${act}</div>`;
+        feed.scrollTop = feed.scrollHeight;
+      }
+    } catch (e) {
+      toast(e.message, "error");
+    }
+  };
+
+  window.renderAgingVisualBar = function (buckets, total) {
+    const bar = document.getElementById("v3-aging-bar");
+    const leg = document.getElementById("v3-aging-legend");
+    if (!bar || !leg || !buckets) return;
+    const t = Math.max(Number(total || 0), 0.01);
+    const segs = [
+      { key: "0_15", label: "0–15 يوم", cls: "v3-aging-seg-0", color: "#10b981" },
+      { key: "16_30", label: "16–30 يوم", cls: "v3-aging-seg-1", color: "#f59e0b" },
+      { key: "31_60", label: "31–60 يوم", cls: "v3-aging-seg-2", color: "#f97316" },
+      { key: "over_60", label: "+60 يوم", cls: "v3-aging-seg-3", color: "#dc2626" },
+    ];
+    bar.innerHTML = segs.map((s) => {
+      const val = Number(buckets[s.key] || 0);
+      const pct = Math.max(0, (val / t) * 100);
+      return pct > 0 ? `<div class="${s.cls}" style="width:${pct.toFixed(1)}%;" title="${s.label}: ${fmtM(val)} ج.م"></div>` : "";
+    }).join("");
+    leg.innerHTML = segs.map((s) => {
+      const val = Number(buckets[s.key] || 0);
+      return `<span><i class="v3-dot" style="background:${s.color};"></i>${s.label}: <strong class="tabular-nums">${fmtM(val)} ج</strong></span>`;
+    }).join("");
+  };
+
+  window.renderMonthlyBarsChart = function (monthly) {
+    const wrap = document.getElementById("v3-monthly-chart");
+    if (!wrap) return;
+    if (!monthly || !monthly.length) {
+      wrap.innerHTML = `<div class="empty-state">لا توجد بيانات شهرية كافية</div>`;
+      return;
+    }
+    const maxV = Math.max(...monthly.map((m) => Math.max(m.sales || 0, m.collected || 0)), 1);
+    wrap.innerHTML = monthly.slice(-8).map((m) => {
+      const hs = Math.max(6, Math.round(((m.sales || 0) / maxV) * 114));
+      const hc = Math.max(6, Math.round(((m.collected || 0) / maxV) * 114));
+      return `
+        <div class="v3-m-col" title="شهر ${esc(m.ym)} | مبيعات: ${fmtM(m.sales)} ج | تحصيل: ${fmtM(m.collected)} ج">
+          <div class="v3-m-bars">
+            <div class="v3-bar-sales" style="height:${hs}px;"></div>
+            <div class="v3-bar-col" style="height:${hc}px;"></div>
+          </div>
+          <div class="v3-m-lbl">${esc(m.ym)}</div>
+        </div>
+      `;
+    }).join("");
+  };
+
+  window.syncMobileBottomNav = function (tabId) {
+    document.querySelectorAll(".v3-mnav-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.mtab === tabId);
+    });
+  };
+
 })();

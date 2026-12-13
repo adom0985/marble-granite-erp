@@ -279,6 +279,7 @@ function switchTab(targetId) {
   }
 
   toggleMobileSidebar(false);
+  if (typeof syncMobileBottomNav === "function") syncMobileBottomNav(targetId);
 
   if (targetId === "dashboard-pane") loadDashboardStats();
   else if (targetId === "archive-pane") loadInvoicesArchive();

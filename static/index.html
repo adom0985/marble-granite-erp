@@ -14,8 +14,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/static/style.css?v=overhaul-10">
-  <link rel="stylesheet" href="/static/overhaul.css?v=overhaul-10">
+  <link rel="stylesheet" href="/static/style.css?v=v3-ui-2">
+  <link rel="stylesheet" href="/static/overhaul.css?v=v3-ui-2">
+  <link rel="stylesheet" href="/static/v3_ui.css?v=v3-ui-2">
 </head>
 <body>
 
@@ -70,6 +71,7 @@
           <div class="brand-text">
             <h1>القرش للرخام والجرانيت</h1>
             <span>النظام المحاسبي المتكامل</span>
+            <div class="v3-version-pill"><i class="fa-solid fa-sparkles"></i> الإصدار الذكي v3.0</div>
           </div>
         </div>
 
@@ -201,6 +203,37 @@
 
           <!-- ==================== 1. DASHBOARD PANE ==================== -->
           <section id="dashboard-pane" class="tab-pane">
+            <!-- v3.0 Executive Quick Launch Strip -->
+            <div class="v3-quick-strip no-print">
+              <button type="button" class="v3-quick-tile" onclick="switchTab('inventory-pane')">
+                <div class="v3-qt-icon v3-qt-navy"><i class="fa-solid fa-cubes"></i></div>
+                <div>
+                  <span class="v3-qt-title">المخزون والبلوكات</span>
+                  <span class="v3-qt-sub">43 بلوك • الهالك • قوائم الأسعار</span>
+                </div>
+              </button>
+              <button type="button" class="v3-quick-tile" onclick="switchTab('accounting-pane')">
+                <div class="v3-qt-icon v3-qt-crimson"><i class="fa-solid fa-scale-balanced"></i></div>
+                <div>
+                  <span class="v3-qt-title">المحاسبة وأعمار الديون</span>
+                  <span class="v3-qt-sub">ميزان المراجعة • إقفال شهري • نسخ</span>
+                </div>
+              </button>
+              <button type="button" class="v3-quick-tile" onclick="switchTab('ai-hub-pane')">
+                <div class="v3-qt-icon v3-qt-gold"><i class="fa-solid fa-robot"></i></div>
+                <div>
+                  <span class="v3-qt-title">المساعد الذكي والمقارنة</span>
+                  <span class="v3-qt-sub">اسأل بالعربي • كاشف الشذوذ</span>
+                </div>
+              </button>
+              <button type="button" class="v3-quick-tile" onclick="toggleQuickAiDrawer(true)">
+                <div class="v3-qt-icon v3-qt-emerald"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+                <div>
+                  <span class="v3-qt-title">استعلام فوري عن الرصيد</span>
+                  <span class="v3-qt-sub">الفولاكوس • المتأخرات • المبيعات</span>
+                </div>
+              </button>
+            </div>
             <!-- Hero Header -->
             <div class="dashboard-hero">
               <div class="hero-text">
@@ -1010,28 +1043,59 @@
               </div>
             </div>
 
-            <div class="kpi-grid" style="margin-bottom:1rem;">
-              <div class="kpi-card"><div class="kpi-meta"><span class="stat-label">إجمالي المبيعات (رئيسي + فولاكوس)</span><strong id="v3-pnl-rev" class="tabular-nums text-primary">0.00 ج.م</strong></div></div>
-              <div class="kpi-card"><div class="kpi-meta"><span class="stat-label">إجمالي التحصيل الواصل</span><strong id="v3-pnl-col" class="tabular-nums text-success">0.00 ج.م</strong></div></div>
-              <div class="kpi-card"><div class="kpi-meta"><span class="stat-label">توريدات الموردين والمصانع والمصروفات</span><strong id="v3-pnl-cost" class="tabular-nums text-danger">0.00 ج.م</strong></div></div>
-              <div class="kpi-card"><div class="kpi-meta"><span class="stat-label">صافي التدفق النقدي</span><strong id="v3-pnl-cash" class="tabular-nums">0.00 ج.م</strong></div></div>
+            <div class="v3-subtabs no-print">
+              <button type="button" class="v3-subtab-btn active" onclick="switchV3AccSubtab('v3-acc-overview', this)">
+                <i class="fa-solid fa-chart-line"></i> نظرة عامة وأعمار الديون
+              </button>
+              <button type="button" class="v3-subtab-btn" onclick="switchV3AccSubtab('v3-acc-ledger', this)">
+                <i class="fa-solid fa-scale-balanced"></i> ميزان المراجعة والموردين
+              </button>
+              <button type="button" class="v3-subtab-btn" onclick="switchV3AccSubtab('v3-acc-security', this)">
+                <i class="fa-solid fa-shield-halved"></i> الإقفال الشهري، الصلاحيات والنسخ
+              </button>
             </div>
 
-            <div class="card" style="margin-bottom:1rem;">
-              <div class="card-header">
-                <h3><i class="fa-solid fa-clock-rotate-left text-danger"></i> لوحة أعمار الديون وتنبيهات التأخر</h3>
+            <div id="v3-acc-overview" class="v3-acc-subpanel">
+              <div class="v3-kpi-grid">
+                <div class="v3-kpi-tile"><div><span class="v3-kpi-label">إجمالي المبيعات (رئيسي + فولاكوس)</span><strong id="v3-pnl-rev" class="v3-kpi-val">0.00 ج.م</strong></div><div class="v3-qt-icon v3-qt-navy"><i class="fa-solid fa-chart-pie"></i></div></div>
+                <div class="v3-kpi-tile accent-emerald"><div><span class="v3-kpi-label">إجمالي التحصيل الواصل</span><strong id="v3-pnl-col" class="v3-kpi-val" style="color:#047857;">0.00 ج.م</strong></div><div class="v3-qt-icon v3-qt-emerald"><i class="fa-solid fa-hand-holding-dollar"></i></div></div>
+                <div class="v3-kpi-tile accent-crimson"><div><span class="v3-kpi-label">توريدات الموردين والمصانع والمصروفات</span><strong id="v3-pnl-cost" class="v3-kpi-val" style="color:#b91c1c;">0.00 ج.م</strong></div><div class="v3-qt-icon v3-qt-crimson"><i class="fa-solid fa-file-invoice"></i></div></div>
+                <div class="v3-kpi-tile accent-gold"><div><span class="v3-kpi-label">صافي التدفق النقدي</span><strong id="v3-pnl-cash" class="v3-kpi-val">0.00 ج.م</strong></div><div class="v3-qt-icon v3-qt-gold"><i class="fa-solid fa-vault"></i></div></div>
               </div>
-              <div class="card-body">
-                <div class="table-responsive">
-                  <table class="data-table">
-                    <thead>
-                      <tr><th>العميل</th><th>إجمالي المتبقي</th><th>0–15 يوم</th><th>16–30 يوم</th><th>31–60 يوم</th><th>+60 يوم</th><th>درجة الخطورة</th><th>تذكير واتساب</th></tr>
-                    </thead>
-                    <tbody id="v3-aging-tbody"></tbody>
-                  </table>
+
+              <div class="card" style="margin-bottom:1rem;">
+                <div class="card-header">
+                  <h3><i class="fa-solid fa-clock-rotate-left text-danger"></i> لوحة أعمار الديون وتنبيهات التأخر</h3>
+                </div>
+                <div class="card-body">
+                  <div id="v3-aging-bar" class="v3-aging-bar"></div>
+                  <div id="v3-aging-legend" class="v3-aging-legend"></div>
+                  <div class="table-responsive">
+                    <table class="data-table">
+                      <thead>
+                        <tr><th>العميل</th><th>إجمالي المتبقي</th><th>0–15 يوم</th><th>16–30 يوم</th><th>31–60 يوم</th><th>+60 يوم</th><th>درجة الخطورة</th><th>تذكير واتساب</th></tr>
+                      </thead>
+                      <tbody id="v3-aging-tbody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                  <h3><i class="fa-solid fa-chart-column text-primary"></i> حركة المبيعات مقابل التحصيل شهرياً</h3>
+                  <div style="font-size:12px; font-weight:700; display:flex; gap:12px;">
+                    <span><i class="v3-dot" style="background:#1d4ed8;"></i>المبيعات</span>
+                    <span><i class="v3-dot" style="background:#10b981;"></i>التحصيل</span>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div id="v3-monthly-chart" class="v3-monthly-chart"></div>
                 </div>
               </div>
             </div>
+
+            <div id="v3-acc-ledger" class="v3-acc-subpanel" style="display:none;">
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:1rem; margin-bottom:1rem;">
               <div class="card">
@@ -1067,6 +1131,8 @@
               </div>
             </div>
 
+            </div>
+            <div id="v3-acc-security" class="v3-acc-subpanel" style="display:none;">
             <div class="card" style="margin-bottom:1rem;">
               <div class="card-header"><h3><i class="fa-solid fa-shield-halved text-primary"></i> أمان البيانات، النسخ الاحتياطي والصلاحيات</h3></div>
               <div class="card-body">
@@ -1102,6 +1168,7 @@
                 </div>
               </div>
             </div>
+            </div><!-- end v3-acc-security -->
           </section>
 
           <!-- ==================== PANE 9: AI ASSISTANT, ANOMALY DETECTOR & COMPARATOR ==================== -->
@@ -1774,10 +1841,58 @@
     </div>
   </div>
 
+  <!-- Floating Quick AI Assistant & Mobile Bottom Navigation -->
+  <button type="button" id="v3-fab-ai" class="v3-fab-ai no-print" onclick="toggleQuickAiDrawer()">
+    <i class="fa-solid fa-robot"></i>
+    <span>اسأل المساعد</span>
+  </button>
+
+  <div id="v3-ai-drawer" class="v3-ai-drawer no-print" aria-label="مساعد القرش السريع">
+    <div class="v3-ai-drawer-head">
+      <div style="font-weight:900; font-size:13.5px; display:flex; align-items:center; gap:7px;">
+        <i class="fa-solid fa-robot" style="color:#f3c977;"></i> مساعد القرش الذكي
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button type="button" class="btn btn-gold btn-xs" onclick="toggleQuickAiDrawer(false); switchTab('ai-hub-pane');">التبويب الكامل</button>
+        <button type="button" style="background:none; border:none; color:#fff; cursor:pointer; font-size:16px;" onclick="toggleQuickAiDrawer(false)" aria-label="إغلاق">×</button>
+      </div>
+    </div>
+    <div style="padding:8px 10px; background:#fff; border-bottom:1px solid #e2e8f0; display:flex; gap:5px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-outline btn-xs" onclick="askQuickAi('كام باقي على الحاج صلاح في الفولاكوس؟')">فولاكوس صلاح؟</button>
+      <button type="button" class="btn btn-outline btn-xs" onclick="askQuickAi('أكتر عميل متأخر؟')">المتأخرات؟</button>
+      <button type="button" class="btn btn-outline btn-xs" onclick="askQuickAi('ملخص المبيعات')">ملخص مالي</button>
+    </div>
+    <div id="v3-quick-ai-feed" class="v3-ai-drawer-body">
+      <div style="color:#64748b; font-size:12.5px;">👋 اسألني عن أي عميل، فولاكوس، مورد، أو مخزون وهرد فوراً من قاعدة البيانات.</div>
+    </div>
+    <div class="v3-ai-drawer-foot">
+      <input id="v3-quick-ai-input" class="form-control" placeholder="اكتب سؤالك هنا..." onkeydown="if(event.key==='Enter') askQuickAi()">
+      <button type="button" class="btn btn-primary btn-sm" onclick="askQuickAi()"><i class="fa-solid fa-paper-plane"></i></button>
+    </div>
+  </div>
+
+  <nav id="v3-mobile-nav" class="v3-mobile-nav no-print" aria-label="تنقل الموبايل السريع">
+    <button type="button" class="v3-mnav-btn active" data-mtab="dashboard-pane" onclick="switchTab('dashboard-pane')">
+      <i class="fa-solid fa-house"></i><span>الرئيسية</span>
+    </button>
+    <button type="button" class="v3-mnav-btn" data-mtab="new-invoice-pane" onclick="switchTab('new-invoice-pane')">
+      <i class="fa-solid fa-file-invoice-dollar"></i><span>فاتورة</span>
+    </button>
+    <button type="button" class="v3-mnav-btn" data-mtab="clients-pane" onclick="switchTab('clients-pane')">
+      <i class="fa-solid fa-users"></i><span>العملاء</span>
+    </button>
+    <button type="button" class="v3-mnav-btn" data-mtab="accounting-pane" onclick="switchTab('accounting-pane')">
+      <i class="fa-solid fa-scale-balanced"></i><span>المحاسبة</span>
+    </button>
+    <button type="button" class="v3-mnav-btn" data-mtab="ai-hub-pane" onclick="switchTab('ai-hub-pane')">
+      <i class="fa-solid fa-robot"></i><span>الذكي</span>
+    </button>
+  </nav>
+
   <!-- Toast Notifications Container -->
   <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=overhaul-10"></script>
-  <script src="/static/v3_ui.js?v=v3-1"></script>
+  <script src="/static/app.js?v=v3-ui-2"></script>
+  <script src="/static/v3_ui.js?v=v3-ui-2"></script>
 </body>
 </html>

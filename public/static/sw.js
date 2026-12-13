@@ -1,10 +1,11 @@
-const CACHE_NAME = "alqersh-erp-v3-shell-1";
+const CACHE_NAME = "alqersh-erp-v3-ui-2";
 const SHELL_ASSETS = [
   "/",
-  "/static/style.css?v=overhaul-10",
-  "/static/overhaul.css?v=overhaul-10",
-  "/static/app.js?v=overhaul-10",
-  "/static/v3_ui.js?v=v3-1",
+  "/static/style.css?v=v3-ui-2",
+  "/static/overhaul.css?v=v3-ui-2",
+  "/static/v3_ui.css?v=v3-ui-2",
+  "/static/app.js?v=v3-ui-2",
+  "/static/v3_ui.js?v=v3-ui-2",
   "/static/manifest.json",
   "/static/icon.svg"
 ];
@@ -30,7 +31,6 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // Network-first for API reads with offline cache fallback
   if (url.pathname.startsWith("/api/")) {
     event.respondWith(
       fetch(req)
@@ -46,19 +46,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Stale-while-revalidate for static assets
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const net = fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || net;
-    })
+    fetch(req)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
   );
 });
