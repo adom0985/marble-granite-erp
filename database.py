@@ -6,7 +6,7 @@ IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ORIGINAL_DB_PATH = os.path.join(BASE_DIR, "data", "marble_erp.db")
 
-DB_VERSION = "2026_12_12_v1"
+DB_VERSION = "2026_12_13_v1"
 if IS_VERCEL:
     os.makedirs("/tmp/data", exist_ok=True)
     DB_PATH = f"/tmp/data/marble_erp_{DB_VERSION}.db"
@@ -140,10 +140,18 @@ def init_db():
         exchange_rate REAL DEFAULT 1,
         amount_egp REAL NOT NULL,
         payment_method TEXT DEFAULT 'نقداً',
+        is_outside INTEGER DEFAULT 0,
         notes TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """)
+
+    # Safe non-destructive migration for client_payments.is_outside (0=main account, 1=outside account e.g. Volakas)
+    c.execute("PRAGMA table_info(client_payments)")
+    pay_cols = [col["name"] for col in c.fetchall()]
+    if "is_outside" not in pay_cols:
+        c.execute("ALTER TABLE client_payments ADD COLUMN is_outside INTEGER DEFAULT 0")
+    c.execute("UPDATE client_payments SET is_outside = 0 WHERE is_outside IS NULL")
     
     # Partner operational expenses (أحمد وحسين)
     c.execute("""

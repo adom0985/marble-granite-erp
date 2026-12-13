@@ -56,11 +56,11 @@ def sync_client_statement_excel(client_name: str):
     """, (client_name,))
     active_invoices = c.fetchall()
 
-    # Query payments
+    # Query main-account payments only (exclude separate outside-account payments)
     c.execute("""
     SELECT id, payment_date, amount_egp, payment_method, notes 
     FROM client_payments 
-    WHERE client_name = ?
+    WHERE client_name = ? AND COALESCE(is_outside, 0) = 0
     ORDER BY payment_date ASC, id ASC
     """, (client_name,))
     payments = c.fetchall()

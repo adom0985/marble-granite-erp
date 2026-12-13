@@ -1862,7 +1862,7 @@ async function showClientStatement(clientName) {
     }
 
     renderStatementLedgerRows(stmt);
-    renderOutsideAccountInvoices(stmt.outside_account_invoices || []);
+    renderOutsideAccountInvoices(stmt);
   } catch (err) {
     console.error(err);
     showToast(err.message || "خطأ في تحميل كشف الحساب", "error");
@@ -1977,18 +1977,45 @@ function renderStatementLedgerRows(stmt) {
   });
 }
 
-function renderOutsideAccountInvoices(outsideList) {
+function renderOutsideAccountInvoices(stmt) {
+  const outsideList = Array.isArray(stmt) ? stmt : (stmt?.outside_account_invoices || []);
+  const outsidePays = Array.isArray(stmt) ? [] : (stmt?.outside_account_payments || []);
   const section = document.getElementById("stmt-outside-section");
   const tbody = document.getElementById("stmt-outside-tbody");
+  const sumBar = document.getElementById("stmt-outside-summary");
+  const payWrap = document.getElementById("stmt-outside-payments-wrap");
+  const payTbody = document.getElementById("stmt-outside-pay-tbody");
+  const outPdfBtn = document.getElementById("stmt-outside-pdf-btn");
   if (!section || !tbody) return;
 
-  if (!outsideList || !outsideList.length) {
+  if (!outsideList.length && !outsidePays.length) {
     section.style.display = "none";
     tbody.innerHTML = "";
+    if (payTbody) payTbody.innerHTML = "";
+    if (sumBar) sumBar.style.display = "none";
+    if (payWrap) payWrap.style.display = "none";
+    if (outPdfBtn) outPdfBtn.style.display = "none";
     return;
   }
 
   section.style.display = "block";
+  if (outPdfBtn && stmt?.client_name) {
+    outPdfBtn.style.display = "inline-flex";
+    outPdfBtn.href = buildDownloadUrl(`/api/clients/${encodeURIComponent(stmt.client_name)}/outside-statement/pdf`, false);
+  }
+
+  const outInvTot = Number(stmt?.outside_total_invoices ?? outsideList.reduce((a, b) => a + Number(b.net_amount || 0), 0));
+  const outPayTot = Number(stmt?.outside_total_payments ?? outsidePays.reduce((a, b) => a + Number(b.amount_egp || 0), 0));
+  const outRemTot = Number(stmt?.outside_net_remaining ?? (outInvTot - outPayTot));
+
+  if (sumBar) {
+    sumBar.style.display = "grid";
+    const setEl = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    setEl("stmt-out-inv-tot", `${fmtMoney(outInvTot)} ج.م`);
+    setEl("stmt-out-pay-tot", `${fmtMoney(outPayTot)} ج.م`);
+    setEl("stmt-out-rem-tot", `${fmtMoney(outRemTot)} ج.م`);
+  }
+
   tbody.innerHTML = outsideList.map((inv) => `
     <tr>
       <td class="fw-bold">${escapeHtml(inv.invoice_no)}</td>
@@ -2007,6 +2034,23 @@ function renderOutsideAccountInvoices(outsideList) {
       </td>
     </tr>
   `).join("");
+
+  if (payWrap && payTbody) {
+    if (outsidePays.length) {
+      payWrap.style.display = "block";
+      payTbody.innerHTML = outsidePays.map((p) => `
+        <tr>
+          <td class="tabular-nums text-muted">${escapeHtml(p.payment_date)}</td>
+          <td>${escapeHtml(p.notes || "واصل خارج الحساب")}</td>
+          <td>${escapeHtml(p.payment_method || "نقداً")}</td>
+          <td class="text-left tabular-nums fw-bold" style="color:#047857;">${fmtMoney(p.amount_egp)} ج.م</td>
+        </tr>
+      `).join("");
+    } else {
+      payWrap.style.display = "none";
+      payTbody.innerHTML = "";
+    }
+  }
 }
 
 function printClientStatement() {

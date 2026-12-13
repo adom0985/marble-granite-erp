@@ -14,7 +14,7 @@ import fitz
 from database import get_connection, init_db
 from excel_exporter import create_invoice_excel
 from pdf_invoice_generator import generate_invoice_pdf
-from statement_pdf_generator import generate_client_statement_pdf
+from statement_pdf_generator import generate_client_statement_pdf, generate_outside_account_statement_pdf
 from auth import authenticate_user, create_auth_token, verify_auth_token, extract_token_from_request
 
 app = FastAPI(title="نظام إدارة وفواتير ومستودع ملفات الرخام والجرانيت", version="6.0")
@@ -111,6 +111,7 @@ class PaymentCreateModel(BaseModel):
     currency: Optional[str] = "EGP"
     exchange_rate: Optional[float] = 1.0
     payment_method: Optional[str] = "نقداً"
+    is_outside: Optional[bool] = False
     notes: Optional[str] = ""
 
 class PartnerExpenseModel(BaseModel):
@@ -444,6 +445,7 @@ def get_dashboard_stats():
         FROM client_payments p
         LEFT JOIN clients c ON c.name = p.client_name
         WHERE COALESCE(c.account_type, 'client') != 'archived'
+          AND COALESCE(p.is_outside, 0) = 0
     """)
     total_paid = c.fetchone()[0]
     total_receivables = round(total_sales - total_paid, 2)
@@ -469,6 +471,7 @@ def get_dashboard_stats():
         FROM client_payments p
         LEFT JOIN clients c ON c.name = p.client_name
         WHERE COALESCE(c.account_type, 'client') != 'archived'
+          AND COALESCE(p.is_outside, 0) = 0
         GROUP BY atype
     """)
     pay_by_type = {r["atype"]: float(r["paid"] or 0) for r in c.fetchall()}
@@ -1258,6 +1261,7 @@ def get_clients():
             COUNT(*) AS payments_count,
             COALESCE(SUM(amount_egp), 0) AS total_paid
         FROM client_payments
+        WHERE COALESCE(is_outside, 0) = 0
         GROUP BY client_name
     ) pay ON c.name = pay.client_name
     WHERE COALESCE(c.account_type, 'client') != 'archived'
@@ -1333,7 +1337,13 @@ def get_client_whatsapp_statement(client_name: str):
         f"• *{rem_lbl}: {stmt['net_remaining']:,.2f} ج.م*",
     ]
     if stmt.get("outside_account_invoices"):
-        lines.append(f"*(ملاحظة: توجد {len(stmt['outside_account_invoices'])} فاتورة منفصلة خارج الحساب غير مضافة على الرصيد)*")
+        out_inv_tot = stmt.get("outside_total_invoices", 0)
+        out_pay_tot = stmt.get("outside_total_payments", 0)
+        out_rem = stmt.get("outside_net_remaining", 0)
+        if out_pay_tot > 0:
+            lines.append(f"*(حساب منفصل خارج الحساب — {len(stmt['outside_account_invoices'])} فاتورة: إجمالي {out_inv_tot:,.2f} ج | واصل {out_pay_tot:,.2f} ج | متبقي {out_rem:,.2f} ج)*")
+        else:
+            lines.append(f"*(ملاحظة: توجد {len(stmt['outside_account_invoices'])} فاتورة منفصلة خارج الحساب غير مضافة على الرصيد)*")
     lines.append("————————————")
     lines.append("مع تحيات إدارة القرش للرخام والجرانيت")
 
@@ -1364,15 +1374,21 @@ def get_client_statement(client_name: str):
     archived_invoices = [inv for inv in invoices if "متقفلة" in (inv.get("status") or "")]
     outside_account_invoices = [inv for inv in invoices if "خارج الحساب" in (inv.get("status") or "")]
 
-    # Get payments for this client independently
-    c.execute("SELECT id, invoice_id, payment_date, amount, currency, exchange_rate, amount_egp, payment_method, notes FROM client_payments WHERE client_name = ? ORDER BY payment_date ASC, id ASC", (client_name,))
-    payments = [dict(r) for r in c.fetchall()]
+    # Get main-account and outside-account payments separately
+    c.execute("SELECT id, invoice_id, payment_date, amount, currency, exchange_rate, amount_egp, payment_method, COALESCE(is_outside, 0) AS is_outside, notes FROM client_payments WHERE client_name = ? ORDER BY payment_date ASC, id ASC", (client_name,))
+    all_payments = [dict(r) for r in c.fetchall()]
+    payments = [p for p in all_payments if not p.get("is_outside")]
+    outside_account_payments = [p for p in all_payments if p.get("is_outside")]
 
     conn.close()
 
     total_active_invoices = round(sum(inv["net_amount"] for inv in active_invoices), 2)
     total_payments = round(sum(p["amount_egp"] for p in payments), 2)
     net_remaining = round(total_active_invoices - total_payments, 2)
+
+    outside_total_invoices = round(sum(inv["net_amount"] for inv in outside_account_invoices), 2)
+    outside_total_payments = round(sum(p["amount_egp"] for p in outside_account_payments), 2)
+    outside_net_remaining = round(outside_total_invoices - outside_total_payments, 2)
 
     acct_type = (cl["account_type"] if cl and "account_type" in cl.keys() and cl["account_type"] else ("supplier" if client_name == "عيسى" else "client"))
     return {
@@ -1387,6 +1403,10 @@ def get_client_statement(client_name: str):
         "active_invoices": active_invoices,
         "archived_invoices": archived_invoices,
         "outside_account_invoices": outside_account_invoices,
+        "outside_account_payments": outside_account_payments,
+        "outside_total_invoices": outside_total_invoices,
+        "outside_total_payments": outside_total_payments,
+        "outside_net_remaining": outside_net_remaining,
         "payments": payments
     }
 
@@ -1453,6 +1473,29 @@ def download_client_statement_pdf(client_name: str, download: bool = False):
         media_type="application/pdf",
         headers={
             "Content-Disposition": f"{disposition}; filename*=UTF-8''{quoted_filename}",
+            "Cache-Control": "no-cache, no-store, must-revalidate"
+        }
+    )
+
+
+@app.get("/api/clients/{client_name}/outside-statement/pdf")
+@app.get("/clients/{client_name}/outside-statement/pdf")
+def export_client_outside_statement_pdf(client_name: str, download: bool = False):
+    """Generates a standalone executive PDF for a client's separate outside-account ledger (e.g. Volakas)."""
+    conn = get_connection()
+    try:
+        pdf_bytes = generate_outside_account_statement_pdf(client_name, conn=conn)
+    finally:
+        conn.close()
+
+    filename = f"كشف حساب الفولاكوس (خارج الحساب) - {client_name}.pdf"
+    encoded_filename = urllib.parse.quote(filename)
+    disposition = "attachment" if download else "inline"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"{disposition}; filename*=UTF-8''{encoded_filename}",
             "Cache-Control": "no-cache, no-store, must-revalidate"
         }
     )
@@ -1534,9 +1577,9 @@ def add_payment(p: PaymentCreateModel):
     c = conn.cursor()
     amount_egp = round(p.amount * (p.exchange_rate or 1.0), 2)
     c.execute("""
-    INSERT INTO client_payments (client_name, invoice_id, payment_date, amount, currency, exchange_rate, amount_egp, payment_method, notes)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (p.client_name, p.invoice_id, p.payment_date, p.amount, p.currency, p.exchange_rate, amount_egp, p.payment_method, p.notes))
+    INSERT INTO client_payments (client_name, invoice_id, payment_date, amount, currency, exchange_rate, amount_egp, payment_method, is_outside, notes)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (p.client_name, p.invoice_id, p.payment_date, p.amount, p.currency, p.exchange_rate, amount_egp, p.payment_method, 1 if p.is_outside else 0, p.notes))
     payment_id = c.lastrowid
     conn.commit()
     conn.close()
