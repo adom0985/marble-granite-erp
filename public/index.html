@@ -915,12 +915,31 @@
 
           <!-- Outside Account Notice (Transparently displayed, NEVER added to balance) -->
           <div id="stmt-outside-section" class="stmt-outside-box" style="display: none;">
-            <div class="stmt-outside-head">
+            <div class="stmt-outside-head" style="flex-wrap:wrap; gap:8px;">
               <h4>
                 <i class="fa-solid fa-circle-info"></i>
-                <span>فواتير منفصلة خارج الحساب (مسجلة باسم العميل وغير مضافة على رصيده)</span>
+                <span>حساب منفصل خارج الحساب (فواتير ودفعات مستقلة غير مضافة على الرصيد الرئيسي)</span>
               </h4>
-              <span class="badge badge-warning">خارج الحساب</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <a id="stmt-outside-pdf-btn" href="#" target="_blank" class="btn btn-danger-soft btn-xs no-print" style="display:none;">
+                  <i class="fa-solid fa-file-pdf"></i> كشف الفولاكوس / خارج الحساب PDF
+                </a>
+                <span class="badge badge-warning">خارج الحساب</span>
+              </div>
+            </div>
+            <div id="stmt-outside-summary" style="display:none; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; margin:8px 0 10px;">
+              <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; text-align:center;">
+                <div style="font-size:11px; color:#475569; font-weight:700;">إجمالي الفواتير (خارج الحساب)</div>
+                <div id="stmt-out-inv-tot" class="tabular-nums fw-bold" style="font-size:14px; color:#0f2942;">0.00 ج.م</div>
+              </div>
+              <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; padding:8px 10px; text-align:center;">
+                <div style="font-size:11px; color:#065f46; font-weight:700;">إجمالي الواصل (خارج الحساب)</div>
+                <div id="stmt-out-pay-tot" class="tabular-nums fw-bold" style="font-size:14px; color:#047857;">0.00 ج.م</div>
+              </div>
+              <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:8px 10px; text-align:center;">
+                <div style="font-size:11px; color:#991b1b; font-weight:700;">صافي المتبقي (خارج الحساب)</div>
+                <div id="stmt-out-rem-tot" class="tabular-nums fw-bold" style="font-size:14px; color:#b91c1c;">0.00 ج.م</div>
+              </div>
             </div>
             <div class="table-responsive">
               <table class="data-table">
@@ -935,6 +954,24 @@
                 </thead>
                 <tbody id="stmt-outside-tbody"></tbody>
               </table>
+            </div>
+            <div id="stmt-outside-payments-wrap" style="display:none; margin-top:10px;">
+              <div style="font-size:12px; font-weight:800; color:#065f46; margin-bottom:6px;">
+                <i class="fa-solid fa-money-bill-wave"></i> الدفعات الواصلة في الحساب المنفصل (خارج الحساب):
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>التاريخ</th>
+                      <th>البيان</th>
+                      <th>الطريقة</th>
+                      <th class="text-left">المبلغ الواصل</th>
+                    </tr>
+                  </thead>
+                  <tbody id="stmt-outside-pay-tbody"></tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
