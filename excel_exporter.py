@@ -71,12 +71,18 @@ def create_invoice_excel(invoice_data, output_path):
         ws.cell(row=current_row, column=1, value=it.get("package_no", ""))
         ws.cell(row=current_row, column=2, value=it.get("block_no", ""))
         ws.cell(row=current_row, column=3, value=it.get("material_name", ""))
-        ws.cell(row=current_row, column=4, value=float(it.get("qty", 0)))
-        ws.cell(row=current_row, column=5, value=float(it.get("length", 0)))
-        ws.cell(row=current_row, column=6, value=float(it.get("width", 0)))
+        q_val = float(it.get("qty", 0) or 0)
+        l_val = float(it.get("length", 0) or 0)
+        w_val = float(it.get("width", 0) or 0)
+        ws.cell(row=current_row, column=4, value=q_val)
+        ws.cell(row=current_row, column=5, value=l_val)
+        ws.cell(row=current_row, column=6, value=w_val)
         
-        # Area = PRODUCT(D:F)
-        ws.cell(row=current_row, column=7, value=f"=PRODUCT(D{current_row}:F{current_row})")
+        # Area = PRODUCT(D:F) for dimensional slabs, or direct numeric area/cubic meters for sawing & fixed fees
+        if q_val > 0 and l_val > 0 and w_val > 0:
+            ws.cell(row=current_row, column=7, value=f"=PRODUCT(D{current_row}:F{current_row})")
+        else:
+            ws.cell(row=current_row, column=7, value=float(it.get("area", 0) or 0))
         
         if is_free:
             ws.cell(row=current_row, column=8, value=0)

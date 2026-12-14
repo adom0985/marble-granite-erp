@@ -48,6 +48,7 @@ const SPECIAL_EXCEL_CLIENTS = new Set([
   "الحاج صلاح",
   "صديق جعفر",
   "عيسى",
+  "شركة ألفا (علي السيوفي وأحمد رضا)",
   "مصطفى شيخون"
 ]);
 
@@ -55,6 +56,7 @@ const VIP_PRIORITY_ORDER = [
   "الحاج صلاح",
   "مصطفى شيخون",
   "عيسى",
+  "شركة ألفا (علي السيوفي وأحمد رضا)",
   "صديق جعفر"
 ];
 
@@ -480,9 +482,9 @@ function renderVipCards(clients) {
             <span>${isSupplier ? "المسدد له" : "الواصل"}</span>
             <strong>${fmtMoney(c.total_paid)}</strong>
           </div>
-          <div class="vip-metric-cell due">
-            <span>${isSupplier ? "له عندنا" : "لنا عنده"}</span>
-            <strong>${fmtMoney(c.net_remaining)}</strong>
+          <div class="vip-metric-cell ${isSupplier && (c.net_remaining || 0) < 0 ? "paid" : "due"}">
+            <span>${isSupplier ? ((c.net_remaining || 0) < 0 ? "لنا عنده (رصيد)" : "له عندنا") : "لنا عنده"}</span>
+            <strong>${fmtMoney(isSupplier && (c.net_remaining || 0) < 0 ? Math.abs(c.net_remaining) : c.net_remaining)}</strong>
           </div>
         </div>
 
@@ -503,9 +505,14 @@ function renderVipCards(clients) {
           <button type="button" class="btn btn-success btn-xs" data-action="payment" data-client="${safeName}" title="تسجيل دفعة جديدة أو قديمة">
             <i class="fa-solid fa-plus"></i> دفعة
           </button>
-          <button type="button" class="btn btn-outline btn-xs" data-action="invoice" data-client="${safeName}" title="إنشاء فاتورة جديدة">
-            <i class="fa-solid fa-file-circle-plus"></i> فاتورة
+          <button type="button" class="btn btn-outline btn-xs" data-action="invoice" data-client="${safeName}" title="إنشاء فاتورة بضاعة عادية">
+            <i class="fa-solid fa-file-circle-plus"></i> ${isSupplier ? "فاتورة بضاعة" : "فاتورة"}
           </button>
+          ${isSupplier ? `
+            <button type="button" class="btn btn-gold btn-xs" data-action="sawing" data-client="${safeName}" title="حاسبة النشر واللمعة">
+              <i class="fa-solid fa-industry"></i> نشر ولمعة
+            </button>
+          ` : ""}
         </div>
       </div>
     `;
@@ -518,6 +525,7 @@ function renderVipCards(clients) {
       if (action === "statement") showClientStatement(client);
       else if (action === "payment") openAddPaymentModal(client);
       else if (action === "invoice") startNewInvoiceForClient(client);
+      else if (action === "sawing") openSawingPolishingModal(client);
     });
   });
 }
@@ -678,7 +686,7 @@ function addRowToInvoice(itemData = null) {
   const qty = itemData?.qty ?? "";
   const len = itemData?.length ?? "";
   const wid = itemData?.width ?? "";
-  const area = itemData?.area ? Number(itemData.area).toFixed(3) : "";
+  const area = itemData?.area ? Number(itemData.area).toFixed(4).replace(/\.?0+$/, "") : "";
   const prc = itemData?.price ?? "";
   const tot = itemData?.total ? Number(itemData.total).toFixed(2) : "";
   const notes = itemData?.notes ?? "";
@@ -690,7 +698,7 @@ function addRowToInvoice(itemData = null) {
     <td><input type="number" class="col-qty" step="any" value="${escapeHtml(qty)}" placeholder="0" oninput="onCellChange(this, false)"></td>
     <td><input type="number" class="col-len" step="any" value="${escapeHtml(len)}" placeholder="0.00" oninput="onCellChange(this, false)"></td>
     <td><input type="number" class="col-wid" step="any" value="${escapeHtml(wid)}" placeholder="0.00" oninput="onCellChange(this, false)"></td>
-    <td><input type="number" class="col-area" step="any" value="${escapeHtml(area)}" readonly tabindex="-1"></td>
+    <td><input type="number" class="col-area" step="any" value="${escapeHtml(area)}" placeholder="0.000" oninput="onCellChange(this, false)"></td>
     <td><input type="number" class="col-prc" step="any" value="${escapeHtml(prc)}" placeholder="0" oninput="onCellChange(this, false)" ${isFree ? "readonly" : ""}></td>
     <td><input type="number" class="col-tot" step="any" value="${escapeHtml(tot)}" readonly tabindex="-1"></td>
     <td class="no-print"><input type="checkbox" class="col-free" ${isFree ? "checked" : ""} onchange="onToggleFree(this)" title="مجاني / هدية"></td>
@@ -781,12 +789,13 @@ function recalculateAll() {
     const isFree = Boolean(tr.querySelector(".col-free")?.checked);
     const prc = isFree ? 0 : (parseFloat(tr.querySelector(".col-prc")?.value) || 0);
 
-    const area = qty * len * wid;
-    const tot = isFree ? 0 : area * prc;
-
     const areaEl = tr.querySelector(".col-area");
     const totEl = tr.querySelector(".col-tot");
-    if (areaEl) areaEl.value = area > 0 ? area.toFixed(3) : "";
+    const hasDims = (qty > 0 && len > 0 && wid > 0);
+    const area = hasDims ? (qty * len * wid) : (parseFloat(areaEl?.value) || 0);
+    const tot = isFree ? 0 : area * prc;
+
+    if (areaEl && hasDims) areaEl.value = area > 0 ? area.toFixed(3) : "";
     if (totEl) totEl.value = (area > 0 && prc > 0) ? tot.toFixed(2) : (isFree && area > 0 ? "0.00" : "");
 
     if (qty > 0 || area > 0 || mat) {
@@ -862,7 +871,8 @@ function getCurrentInvoicePayload() {
     const wid = parseFloat(tr.querySelector(".col-wid")?.value) || 0;
     const isFree = Boolean(tr.querySelector(".col-free")?.checked);
     const prc = isFree ? 0 : (parseFloat(tr.querySelector(".col-prc")?.value) || 0);
-    const area = qty * len * wid;
+    const hasDims = (qty > 0 && len > 0 && wid > 0);
+    const area = hasDims ? (qty * len * wid) : (parseFloat(tr.querySelector(".col-area")?.value) || 0);
     const total = isFree ? 0 : area * prc;
 
     if (mat && (qty > 0 || area > 0)) {
@@ -873,7 +883,7 @@ function getCurrentInvoicePayload() {
         qty,
         length: len,
         width: wid,
-        area: Number(area.toFixed(3)),
+        area: Number(area.toFixed(4)),
         price: prc,
         total: Number(total.toFixed(2)),
         is_free: isFree,
@@ -2969,3 +2979,231 @@ async function handleLogout() {
 document.addEventListener("DOMContentLoaded", () => {
   checkAuthAndInit();
 });
+
+
+/* ==================== SAWING & POLISHING CALCULATOR (نشر ولمعة) ==================== */
+function _normalizeSawDimMeters(val) {
+  const n = parseFloat(val) || 0;
+  return n > 10 ? n / 100 : n;
+}
+
+function openSawingPolishingModal(supplierName = null) {
+  closeModals();
+  const modal = document.getElementById("sawing-polishing-modal");
+  if (!modal) return;
+
+  const supInput = document.getElementById("saw-supplier-name");
+  const curInvClient = (document.getElementById("meta-client-name")?.value || "").trim();
+  if (supInput) {
+    supInput.value = supplierName || (isSupplierAccount(curInvClient) ? curInvClient : "شركة ألفا (علي السيوفي وأحمد رضا)");
+  }
+  const dateInput = document.getElementById("saw-inv-date");
+  if (dateInput && !dateInput.value) dateInput.value = todayISO();
+
+  const tbody = document.getElementById("saw-calc-tbody");
+  if (tbody && !tbody.rows.length) {
+    addSawingCalcRow({ block_no: "", material_name: "ريشة 2 سم", qty: "", length: "", width: "" });
+  }
+  recalcSawingPolishingModal();
+  modal.classList.add("open");
+}
+
+function addSawingCalcRow(data = null) {
+  const tbody = document.getElementById("saw-calc-tbody");
+  if (!tbody) return;
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td><input type="text" class="form-control saw-blk" value="${escapeHtml(data?.block_no ?? "")}" placeholder="D/26" style="padding:5px 7px;"></td>
+    <td><input type="text" class="form-control saw-mat" list="materials-datalist" value="${escapeHtml(data?.material_name ?? "")}" placeholder="ريشة 2 سم..." style="padding:5px 7px;"></td>
+    <td><input type="number" class="form-control saw-qty" step="any" value="${escapeHtml(data?.qty ?? "")}" placeholder="56" oninput="recalcSawingPolishingModal()" style="padding:5px 7px;"></td>
+    <td><input type="number" class="form-control saw-len" step="any" value="${escapeHtml(data?.length ?? "")}" placeholder="292" oninput="recalcSawingPolishingModal()" style="padding:5px 7px;"></td>
+    <td><input type="number" class="form-control saw-wid" step="any" value="${escapeHtml(data?.width ?? "")}" placeholder="164" oninput="recalcSawingPolishingModal()" style="padding:5px 7px;"></td>
+    <td class="text-center tabular-nums saw-out-pol-area">0.000</td>
+    <td class="text-center tabular-nums saw-out-pol-tot" style="color:#065f46; font-weight:700;">0.00</td>
+    <td class="text-center tabular-nums saw-out-saw-area">0.000</td>
+    <td class="text-center tabular-nums saw-out-saw-m3" style="color:#92400e; font-weight:700;">0.0000</td>
+    <td class="text-center tabular-nums saw-out-saw-tot" style="color:#991b1b; font-weight:800;">0.00</td>
+    <td class="text-center">
+      <button type="button" class="btn btn-danger-soft btn-icon" onclick="removeSawingCalcRow(this)" title="حذف">
+        <i class="fa-solid fa-trash-can"></i>
+      </button>
+    </td>
+  `;
+  tbody.appendChild(tr);
+  recalcSawingPolishingModal();
+}
+
+function removeSawingCalcRow(btn) {
+  const tbody = document.getElementById("saw-calc-tbody");
+  const tr = btn.closest("tr");
+  if (tbody && tbody.rows.length > 1) tr.remove();
+  else if (tr) tr.querySelectorAll("input").forEach((i) => { i.value = ""; });
+  recalcSawingPolishingModal();
+}
+
+function loadCurrentInvoiceIntoSawingModal() {
+  const payload = getCurrentInvoicePayload();
+  const dimItems = (payload.items || []).filter((it) => Number(it.qty) > 0 && Number(it.length) > 0 && Number(it.width) > 0);
+  if (!dimItems.length) {
+    showToast("لا توجد بنود مقاسات في الفاتورة الحالية لسحبها", "warning");
+    return;
+  }
+  const tbody = document.getElementById("saw-calc-tbody");
+  tbody.innerHTML = "";
+  dimItems.forEach((it) => {
+    addSawingCalcRow({
+      block_no: it.block_no || "",
+      material_name: (it.material_name || "").replace(/^لمعة\s*-\s*/, ""),
+      qty: it.qty,
+      length: it.length,
+      width: it.width
+    });
+  });
+  if (payload.invoice_no) {
+    const noEl = document.getElementById("saw-inv-no");
+    if (noEl && !noEl.value.trim()) noEl.value = payload.invoice_no;
+  }
+  if (payload.invoice_date) {
+    const dtEl = document.getElementById("saw-inv-date");
+    if (dtEl) dtEl.value = payload.invoice_date;
+  }
+  recalcSawingPolishingModal();
+  showToast(`تم سحب ${dimItems.length} بند من الفاتورة الحالية`, "success");
+}
+
+function collectSawingPolishingPayload(mode = "both") {
+  const addLenCm = parseFloat(document.getElementById("saw-add-len")?.value) || 0;
+  const addWidCm = parseFloat(document.getElementById("saw-add-wid")?.value) || 0;
+  const factor = parseFloat(document.getElementById("saw-cubic-factor")?.value) || 0.033;
+  const sawPriceM3 = parseFloat(document.getElementById("saw-price-m3")?.value) || 1350;
+  const polPriceM2 = parseFloat(document.getElementById("saw-polish-price")?.value) || 0;
+  const tipAmount = parseFloat(document.getElementById("saw-tip-amount")?.value) || 0;
+
+  const items = [];
+  document.querySelectorAll("#saw-calc-tbody tr").forEach((tr) => {
+    const mat = (tr.querySelector(".saw-mat")?.value || "").trim();
+    const blk = (tr.querySelector(".saw-blk")?.value || "").trim();
+    const qty = parseFloat(tr.querySelector(".saw-qty")?.value) || 0;
+    const len = parseFloat(tr.querySelector(".saw-len")?.value) || 0;
+    const wid = parseFloat(tr.querySelector(".saw-wid")?.value) || 0;
+    if (qty > 0 && len > 0 && wid > 0) {
+      items.push({
+        block_no: blk,
+        material_name: mat || "رخام",
+        qty,
+        length: len,
+        width: wid,
+        polish_price: polPriceM2
+      });
+    }
+  });
+
+  return {
+    supplier_name: (document.getElementById("saw-supplier-name")?.value || "").trim(),
+    invoice_no: (document.getElementById("saw-inv-no")?.value || "").trim(),
+    invoice_date: document.getElementById("saw-inv-date")?.value || todayISO(),
+    length_add_cm: addLenCm,
+    width_add_cm: addWidCm,
+    cubic_factor: factor,
+    sawing_price_m3: sawPriceM3,
+    polishing_price_m2: polPriceM2,
+    tip_amount: tipAmount,
+    mode,
+    notes: (document.getElementById("saw-extra-notes")?.value || "").trim(),
+    items
+  };
+}
+
+function recalcSawingPolishingModal() {
+  const addL = (parseFloat(document.getElementById("saw-add-len")?.value) || 0) / 100;
+  const addW = (parseFloat(document.getElementById("saw-add-wid")?.value) || 0) / 100;
+  const factor = parseFloat(document.getElementById("saw-cubic-factor")?.value) || 0.033;
+  const sawRate = parseFloat(document.getElementById("saw-price-m3")?.value) || 1350;
+  const polRate = parseFloat(document.getElementById("saw-polish-price")?.value) || 0;
+  const tip = Math.max(0, parseFloat(document.getElementById("saw-tip-amount")?.value) || 0);
+
+  let totPolArea = 0;
+  let totPolAmt = 0;
+  let totSawArea = 0;
+  let totSawM3 = 0;
+  let totSawAmt = 0;
+
+  document.querySelectorAll("#saw-calc-tbody tr").forEach((tr) => {
+    const qty = parseFloat(tr.querySelector(".saw-qty")?.value) || 0;
+    const lM = _normalizeSawDimMeters(tr.querySelector(".saw-len")?.value);
+    const wM = _normalizeSawDimMeters(tr.querySelector(".saw-wid")?.value);
+
+    const polArea = (qty > 0 && lM > 0 && wM > 0) ? Number((qty * lM * wM).toFixed(4)) : 0;
+    const polTot = Number((polArea * polRate).toFixed(2));
+    const sawArea = (qty > 0 && lM > 0 && wM > 0) ? Number((qty * (lM + addL) * (wM + addW)).toFixed(4)) : 0;
+    const sawM3 = Number((sawArea * factor).toFixed(4));
+    const sawTot = Number((sawM3 * sawRate).toFixed(2));
+
+    totPolArea += polArea;
+    totPolAmt += polTot;
+    totSawArea += sawArea;
+    totSawM3 += sawM3;
+    totSawAmt += sawTot;
+
+    const setCell = (sel, txt) => {
+      const el = tr.querySelector(sel);
+      if (el) el.textContent = txt;
+    };
+    setCell(".saw-out-pol-area", polArea.toFixed(3));
+    setCell(".saw-out-pol-tot", fmtMoney(polTot));
+    setCell(".saw-out-saw-area", sawArea.toFixed(3));
+    setCell(".saw-out-saw-m3", sawM3.toFixed(4));
+    setCell(".saw-out-saw-tot", fmtMoney(sawTot));
+  });
+
+  const polWithTip = totPolAmt + tip;
+  const grand = polWithTip + totSawAmt;
+  const setKpi = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = v;
+  };
+  setKpi("saw-kpi-pol-area", `${totPolArea.toFixed(3)} م²`);
+  setKpi("saw-kpi-pol-total", `${fmtMoney(polWithTip)} ج.م`);
+  setKpi("saw-kpi-saw-m3", `${totSawArea.toFixed(3)} م² • ${totSawM3.toFixed(4)} م³`);
+  setKpi("saw-kpi-saw-total", `${fmtMoney(totSawAmt)} ج.م`);
+  setKpi("saw-kpi-grand-total", `${fmtMoney(grand)} ج.م`);
+}
+
+async function saveSawingPolishingModal(mode = "both") {
+  const payload = collectSawingPolishingPayload(mode);
+  if (!payload.supplier_name) {
+    showToast("يرجى تحديد اسم المورد أولاً", "warning");
+    return;
+  }
+  if (!payload.invoice_no) {
+    showToast("يرجى إدخال رقم البيان / الفاتورة (مثال: بيان 00389)", "warning");
+    return;
+  }
+  if (!payload.items.length) {
+    showToast("يرجى إدخال مقاسات بلوك واحد على الأقل", "warning");
+    return;
+  }
+
+  const btn = document.getElementById("btn-save-saw-both");
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch("/api/invoices/sawing-polishing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "تعذر حفظ فاتورة النشر واللمعة");
+
+    closeModals();
+    const names = (data.created || []).map((c) => `${c.invoice_no} (${fmtMoney(c.total)} ج)`).join(" + ");
+    showToast(`تم الحفظ في حساب ${payload.supplier_name}: ${names}`, "success", 5000);
+    await loadDashboard();
+    await loadClients();
+    await loadInvoicesArchive();
+  } catch (err) {
+    showToast(err.message || "حدث خطأ أثناء الحفظ", "error", 4500);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}

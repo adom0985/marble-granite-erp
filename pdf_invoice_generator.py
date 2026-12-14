@@ -398,6 +398,18 @@ def generate_invoice_pdf(invoice_dict, output_path):
         </table>
         """
 
+    is_sawing_m3 = bool(
+        items
+        and (
+            ("نشر" in inv_no and "لمع" not in inv_no)
+            or all(("م³" in str(it.get("material_name") or "") or "تكعيب" in str(it.get("material_name") or "")) for it in items)
+        )
+    )
+    area_col_header = "التكعيب (م³)" if is_sawing_m3 else "المسطح (م²)"
+    area_sum_header = "التكعيب (م³)" if is_sawing_m3 else "الأمتار (م²)"
+    area_kpi_label = "إجمالي التكعيب (نشر):" if is_sawing_m3 else "إجمالي المسطح:"
+    area_unit_str = "m³" if is_sawing_m3 else "m²"
+
     # Visual L -> R columns so Arabic reads R -> L:
     # رقم الطرد (R) -> كود/بلوك -> نوع الخامة -> العدد -> الطول -> العرض -> المسطح -> السعر -> الإجمالي -> ملاحظات (L)
     table_header = f"""
@@ -406,7 +418,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
             <th style="width:9%;">ملاحظات</th>
             <th style="width:12%;">الإجمالي ({cur_short})</th>
             <th style="width:9%;">السعر ({cur_short})</th>
-            <th style="width:11%;">المسطح (م²)</th>
+            <th style="width:11%;">{area_col_header}</th>
             <th style="width:7%;">العرض</th>
             <th style="width:7%;">الطول</th>
             <th style="width:7%;">العدد</th>
@@ -429,7 +441,10 @@ def generate_invoice_pdf(invoice_dict, output_path):
         tot = float(it.get("total") or 0)
         is_free = bool(it.get("is_free", False))
         note_str = it.get("notes") or ("فري" if is_free else "-")
-        q_str = f"{q:,.0f}" if q.is_integer() else f"{q:,.2f}"
+        q_str = "—" if q <= 0 else (f"{q:,.0f}" if q.is_integer() else f"{q:,.2f}")
+        l_str = "—" if l <= 0 else f"{l:.2f}"
+        w_str = "—" if w <= 0 else f"{w:.2f}"
+        ar_str = f"{ar:,.4f}" if is_sawing_m3 else f"{ar:,.3f}"
         bg = "#fffbeb" if is_free else ("#ffffff" if idx_r % 2 == 0 else "#f8fafc")
 
         return f"""
@@ -437,9 +452,9 @@ def generate_invoice_pdf(invoice_dict, output_path):
             <td style="font-size:8.5px; color:#64748b; direction:rtl;">{_esc(note_str)}</td>
             <td style="font-weight:900; color:#0f2942;">{tot:,.2f}</td>
             <td>{p:,.2f}</td>
-            <td style="font-weight:800; color:#1e3a5f;">{ar:,.3f}</td>
-            <td>{w:.2f}</td>
-            <td>{l:.2f}</td>
+            <td style="font-weight:800; color:#1e3a5f;">{ar_str}</td>
+            <td>{w_str}</td>
+            <td>{l_str}</td>
             <td style="font-weight:800;">{q_str}</td>
             <td style="font-weight:800; color:#0f2942; text-align:left; direction:rtl; padding-right:7px;">{_esc(mat)}</td>
             <td style="color:#475569;">{_esc(blk)}</td>
@@ -468,8 +483,8 @@ def generate_invoice_pdf(invoice_dict, output_path):
                         <td class="kpi-lbl">إجمالي العدد (طاولة / قطعة):</td>
                     </tr>
                     <tr>
-                        <td class="kpi-val">{tot_area:,.3f} m²</td>
-                        <td class="kpi-lbl">إجمالي المسطح:</td>
+                        <td class="kpi-val">{tot_area:,.3f} {area_unit_str}</td>
+                        <td class="kpi-lbl">{area_kpi_label}</td>
                     </tr>
                     {discount_row}
                     <tr>
@@ -485,7 +500,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
                         <tr class="sum-sub">
                             <th style="width:21%;">الإجمالي ({cur_short})</th>
                             <th style="width:15%;">السعر</th>
-                            <th style="width:18%;">الأمتار (م²)</th>
+                            <th style="width:18%;">{area_sum_header}</th>
                             <th style="width:14%;">الطاولات</th>
                             <th style="width:32%;">الخامة والبيان</th>
                         </tr>

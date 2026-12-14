@@ -263,7 +263,7 @@ def _sync_generic_client(client_name, active_invoices, payments):
 
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.title = f"كشف حساب {client_name}"
+    ws.title = f"كشف حساب {client_name}"[:31]
     ws.views.sheetView[0].rightToLeft = True
 
     # Title

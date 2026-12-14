@@ -14,9 +14,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/static/style.css?v=v3-ui-3">
-  <link rel="stylesheet" href="/static/overhaul.css?v=v3-ui-3">
-  <link rel="stylesheet" href="/static/v3_ui.css?v=v3-ui-3">
+  <link rel="stylesheet" href="/static/style.css?v=v3-ui-4">
+  <link rel="stylesheet" href="/static/overhaul.css?v=v3-ui-4">
+  <link rel="stylesheet" href="/static/v3_ui.css?v=v3-ui-4">
 </head>
 <body>
 
@@ -129,6 +129,9 @@
           </button>
           <button type="button" class="btn btn-primary btn-block" onclick="openQuickNewInvoice()">
             <i class="fa-solid fa-plus"></i> إنشاء فاتورة جديدة
+          </button>
+          <button type="button" class="btn btn-outline btn-block" style="background:rgba(200,148,58,0.14); color:#f6d58b; border-color:rgba(232,196,122,0.45);" onclick="openSawingPolishingModal('شركة ألفا (علي السيوفي وأحمد رضا)')">
+            <i class="fa-solid fa-industry"></i> حاسبة نشر ولمعة (ألفا)
           </button>
           <button type="button" class="btn btn-success btn-block" onclick="openAddPaymentModal()">
             <i class="fa-solid fa-hand-holding-dollar"></i> تسجيل دفعة / واصل
@@ -429,6 +432,9 @@
                 </button>
                 <button type="button" class="btn btn-gold" onclick="addRowToInvoice()">
                   <i class="fa-solid fa-plus"></i> إضافة سطر بند
+                </button>
+                <button type="button" class="btn btn-gold" onclick="openSawingPolishingModal()" title="حاسبة النشر (+5سم × 0.033 × 1350) واللمعة للموردين والمصانع (شركة ألفا وغيرها)">
+                  <i class="fa-solid fa-industry"></i> حاسبة نشر ولمعة
                 </button>
                 <button type="button" class="btn btn-outline" onclick="openSmartOrderModal()">
                   <i class="fa-solid fa-wand-magic-sparkles"></i> أمر ذكي (صورة/نص)
@@ -1513,6 +1519,143 @@
     </div>
 
     <!-- ==================== MODAL 9: CONVERT / COPY INVOICE (SUPPLIER <-> CLIENT) ==================== -->
+    <!-- ==================== MODAL: SAWING & POLISHING CALCULATOR ==================== -->
+    <div id="sawing-polishing-modal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
+      <div class="modal-box modal-xl">
+        <div class="modal-header">
+          <div>
+            <h3><i class="fa-solid fa-industry text-primary"></i> حاسبة النشر واللمعة للموردين والمصانع</h3>
+            <small class="text-muted">احسب اللمعة من الفاتورة + النشر تلقائياً (+5 سم طول وعرض × 0.033 تكعيب × 1,350 ج/م³) وسجّل الفاتورة للمورد بضغطة واحدة</small>
+          </div>
+          <button type="button" class="modal-close-btn" onclick="closeModals()" aria-label="إغلاق">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="form-grid-3" style="margin-bottom:12px;">
+            <div class="form-group">
+              <label class="form-label" for="saw-supplier-name">المورد / المصنع *</label>
+              <input type="text" id="saw-supplier-name" class="form-control" list="clients-datalist" value="شركة ألفا (علي السيوفي وأحمد رضا)" placeholder="اسم المورد...">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="saw-inv-no">رقم البيان / الفاتورة *</label>
+              <input type="text" id="saw-inv-no" class="form-control" placeholder="مثال: بيان 00389">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="saw-inv-date">التاريخ</label>
+              <input type="date" id="saw-inv-date" class="form-control">
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; padding:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; margin-bottom:14px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" for="saw-add-len">زيادة الطول (سم)</label>
+              <input type="number" id="saw-add-len" class="form-control" step="any" value="5" oninput="recalcSawingPolishingModal()">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" for="saw-add-wid">زيادة العرض (سم)</label>
+              <input type="number" id="saw-add-wid" class="form-control" step="any" value="5" oninput="recalcSawingPolishingModal()">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" for="saw-cubic-factor">معامل التكعيب</label>
+              <input type="number" id="saw-cubic-factor" class="form-control" step="0.001" value="0.033" oninput="recalcSawingPolishingModal()">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" for="saw-price-m3">سعر النشر (ج/م³)</label>
+              <input type="number" id="saw-price-m3" class="form-control" step="any" value="1350" oninput="recalcSawingPolishingModal()">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" for="saw-polish-price">سعر اللمعة (ج/م²)</label>
+              <input type="number" id="saw-polish-price" class="form-control" step="any" value="20" oninput="recalcSawingPolishingModal()">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" for="saw-tip-amount">إكرامية / مصاريف (ج)</label>
+              <input type="number" id="saw-tip-amount" class="form-control" step="any" value="0" oninput="recalcSawingPolishingModal()">
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <div style="font-weight:700; color:#0f2942; font-size:14px;">
+              <i class="fa-solid fa-table-list"></i> مقاسات البلوكات (يمكن الكتابة بالمتر مثل 2.92 أو بالسنتيمتر مثل 292)
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn-outline btn-xs" onclick="loadCurrentInvoiceIntoSawingModal()">
+                <i class="fa-solid fa-file-import"></i> سحب مقاسات الفاتورة الحالية
+              </button>
+              <button type="button" class="btn btn-gold btn-xs" onclick="addSawingCalcRow()">
+                <i class="fa-solid fa-plus"></i> إضافة بلوك / سطر
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive" style="margin-bottom:14px;">
+            <table class="data-table" style="font-size:13px;">
+              <thead>
+                <tr>
+                  <th style="width:90px;">رقم البلوك</th>
+                  <th style="min-width:130px;">النوع / الخامة</th>
+                  <th style="width:72px;">العدد</th>
+                  <th style="width:82px;">طول</th>
+                  <th style="width:82px;">عرض</th>
+                  <th class="text-center">مسطح اللمعة (م²)</th>
+                  <th class="text-center">قيمة اللمعة</th>
+                  <th class="text-center">مسطح النشر (+5سم)</th>
+                  <th class="text-center">التكعيب (م³)</th>
+                  <th class="text-center">قيمة النشر</th>
+                  <th style="width:42px;">حذف</th>
+                </tr>
+              </thead>
+              <tbody id="saw-calc-tbody"></tbody>
+            </table>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:12px;">
+            <div style="padding:10px 12px; border-radius:10px; background:#eff6ff; border:1px solid #bfdbfe;">
+              <div style="font-size:12px; color:#1e40af;">مسطح اللمعة</div>
+              <strong id="saw-kpi-pol-area" style="font-size:16px; color:#0f2942;">0.000 م²</strong>
+            </div>
+            <div style="padding:10px 12px; border-radius:10px; background:#ecfdf5; border:1px solid #a7f3d0;">
+              <div style="font-size:12px; color:#065f46;">إجمالي اللمعة (+ إكرامية)</div>
+              <strong id="saw-kpi-pol-total" style="font-size:16px; color:#065f46;">0.00 ج.م</strong>
+            </div>
+            <div style="padding:10px 12px; border-radius:10px; background:#fffbeb; border:1px solid #fde68a;">
+              <div style="font-size:12px; color:#92400e;">مسطح النشر / التكعيب</div>
+              <strong id="saw-kpi-saw-m3" style="font-size:15px; color:#92400e;">0.000 م² • 0.0000 م³</strong>
+            </div>
+            <div style="padding:10px 12px; border-radius:10px; background:#fef2f2; border:1px solid #fecaca;">
+              <div style="font-size:12px; color:#991b1b;">إجمالي النشر</div>
+              <strong id="saw-kpi-saw-total" style="font-size:16px; color:#991b1b;">0.00 ج.م</strong>
+            </div>
+            <div style="padding:10px 12px; border-radius:10px; background:#0f2942; color:#fff;">
+              <div style="font-size:12px; color:#e8c47a;">الإجمالي الكلي (نشر + لمعة)</div>
+              <strong id="saw-kpi-grand-total" style="font-size:17px; color:#fff;">0.00 ج.م</strong>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" for="saw-extra-notes">ملاحظات إضافية (اختياري)</label>
+            <input type="text" id="saw-extra-notes" class="form-control" placeholder="مثال: اسم العميل أو رقم البلوك أو أي تفاصيل إضافية...">
+          </div>
+        </div>
+
+        <div class="modal-footer" style="flex-wrap:wrap; gap:8px;">
+          <button type="button" class="btn btn-ghost" onclick="closeModals()">إغلاق</button>
+          <div class="modal-footer-actions" style="display:flex; flex-wrap:wrap; gap:8px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="saveSawingPolishingModal('polishing')">
+              <i class="fa-solid fa-sparkles"></i> حفظ فاتورة اللمعة فقط
+            </button>
+            <button type="button" class="btn btn-warning btn-sm" onclick="saveSawingPolishingModal('sawing')">
+              <i class="fa-solid fa-scissors"></i> حفظ فاتورة النشر فقط
+            </button>
+            <button type="button" id="btn-save-saw-both" class="btn btn-primary" onclick="saveSawingPolishingModal('both')">
+              <i class="fa-solid fa-floppy-disk"></i> حفظ فاتورتي اللمعة والنشر للمورد
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div id="convert-invoice-modal" class="modal-overlay" onclick="if(event.target === this) closeModals()">
       <div class="modal-box modal-xl">
         <div class="modal-header">
@@ -1771,7 +1914,7 @@
   <!-- Toast Notifications Container -->
   <div id="toast-container" class="toast-container no-print" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=v3-ui-3"></script>
-  <script src="/static/v3_ui.js?v=v3-ui-3"></script>
+  <script src="/static/app.js?v=v3-ui-4"></script>
+  <script src="/static/v3_ui.js?v=v3-ui-4"></script>
 </body>
 </html>

@@ -1,11 +1,11 @@
-const CACHE_NAME = "alqersh-erp-v3-ui-3";
+const CACHE_NAME = "alqersh-erp-v3-ui-4";
 const SHELL_ASSETS = [
   "/",
-  "/static/style.css?v=v3-ui-3",
-  "/static/overhaul.css?v=v3-ui-3",
-  "/static/v3_ui.css?v=v3-ui-3",
-  "/static/app.js?v=v3-ui-3",
-  "/static/v3_ui.js?v=v3-ui-3",
+  "/static/style.css?v=v3-ui-4",
+  "/static/overhaul.css?v=v3-ui-4",
+  "/static/v3_ui.css?v=v3-ui-4",
+  "/static/app.js?v=v3-ui-4",
+  "/static/v3_ui.js?v=v3-ui-4",
   "/static/manifest.json",
   "/static/icon.svg"
 ];

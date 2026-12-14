@@ -169,6 +169,124 @@ class MaterialUpdateModel(BaseModel):
 class ParseOrderTextModel(BaseModel):
     text: str
 
+class SawingPolishingLineModel(BaseModel):
+    block_no: Optional[str] = ""
+    material_name: str
+    thickness: Optional[str] = ""
+    qty: float
+    length: float
+    width: float
+    polish_price: Optional[float] = None
+    notes: Optional[str] = ""
+
+class SawingPolishingCalcModel(BaseModel):
+    supplier_name: Optional[str] = "شركة ألفا (علي السيوفي وأحمد رضا)"
+    invoice_no: Optional[str] = ""
+    invoice_date: Optional[str] = ""
+    length_add_cm: float = 5.0
+    width_add_cm: float = 5.0
+    cubic_factor: float = 0.033
+    sawing_price_m3: float = 1350.0
+    polishing_price_m2: float = 20.0
+    tip_amount: float = 0.0
+    mode: str = "both"
+    notes: Optional[str] = ""
+    items: List[SawingPolishingLineModel]
+
+def _normalize_dim_meters(val: float) -> float:
+    """Normalize dimension to meters (values > 10 are treated as centimeters)."""
+    v = float(val or 0)
+    return round(v / 100.0, 4) if v > 10 else round(v, 4)
+
+def calculate_sawing_polishing(data: SawingPolishingCalcModel) -> dict:
+    """
+    Calculate polishing (m² * polish_price + tip) and sawing:
+    ((L + length_add_cm) * (W + width_add_cm) * qty * cubic_factor * sawing_price_m3).
+    """
+    add_l = float(data.length_add_cm or 0) / 100.0
+    add_w = float(data.width_add_cm or 0) / 100.0
+    factor = float(data.cubic_factor or 0.033)
+    saw_rate = float(data.sawing_price_m3 or 1350.0)
+    default_pol_rate = float(data.polishing_price_m2 if data.polishing_price_m2 is not None else 20.0)
+    tip = max(0.0, float(data.tip_amount or 0))
+
+    rows = []
+    tot_qty = 0.0
+    tot_pol_area = 0.0
+    tot_pol_amount = 0.0
+    tot_saw_area = 0.0
+    tot_saw_m3 = 0.0
+    tot_saw_amount = 0.0
+
+    for it in data.items:
+        q = float(it.qty or 0)
+        l_m = _normalize_dim_meters(it.length)
+        w_m = _normalize_dim_meters(it.width)
+        if q <= 0 or l_m <= 0 or w_m <= 0:
+            continue
+
+        pol_price = float(it.polish_price) if it.polish_price is not None else default_pol_rate
+        pol_area = round(q * l_m * w_m, 4)
+        pol_total = round(pol_area * pol_price, 2)
+
+        l_saw = round(l_m + add_l, 4)
+        w_saw = round(w_m + add_w, 4)
+        saw_area = round(q * l_saw * w_saw, 4)
+        saw_m3 = round(saw_area * factor, 4)
+        saw_total = round(saw_m3 * saw_rate, 2)
+
+        tot_qty += q
+        tot_pol_area += pol_area
+        tot_pol_amount += pol_total
+        tot_saw_area += saw_area
+        tot_saw_m3 += saw_m3
+        tot_saw_amount += saw_total
+
+        rows.append({
+            "block_no": (it.block_no or "").strip(),
+            "material_name": (it.material_name or "").strip(),
+            "thickness": (it.thickness or "").strip(),
+            "qty": q,
+            "length": l_m,
+            "width": w_m,
+            "polish_area": pol_area,
+            "polish_price": pol_price,
+            "polish_total": pol_total,
+            "saw_length": l_saw,
+            "saw_width": w_saw,
+            "saw_area": saw_area,
+            "saw_m3": saw_m3,
+            "saw_price_m3": saw_rate,
+            "saw_total": saw_total,
+            "notes": (it.notes or "").strip(),
+        })
+
+    tot_pol_with_tip = round(tot_pol_amount + tip, 2)
+    grand_total = round(tot_pol_with_tip + tot_saw_amount, 2)
+
+    return {
+        "rows": rows,
+        "params": {
+            "length_add_cm": float(data.length_add_cm or 0),
+            "width_add_cm": float(data.width_add_cm or 0),
+            "cubic_factor": factor,
+            "sawing_price_m3": saw_rate,
+            "polishing_price_m2": default_pol_rate,
+            "tip_amount": tip,
+        },
+        "totals": {
+            "total_qty": round(tot_qty, 2),
+            "polish_area_m2": round(tot_pol_area, 4),
+            "polish_subtotal": round(tot_pol_amount, 2),
+            "tip_amount": round(tip, 2),
+            "polish_total": tot_pol_with_tip,
+            "saw_area_m2": round(tot_saw_area, 4),
+            "saw_cubic_m3": round(tot_saw_m3, 4),
+            "saw_total": round(tot_saw_amount, 2),
+            "grand_total": grand_total,
+        },
+    }
+
 def calculate_truck_summary(items):
     """Group truck summary by material, thickness and free/paid status (not width)."""
     agg = {}
@@ -1747,6 +1865,150 @@ def add_factory_op(op: FactoryOpModel):
     conn.commit()
     conn.close()
     return {"status": "success"}
+
+@app.post("/api/tools/sawing-polishing-calc")
+def preview_sawing_polishing(data: SawingPolishingCalcModel):
+    if not data.items:
+        raise HTTPException(status_code=400, detail="يرجى إدخال سطر واحد على الأقل للحساب")
+    return calculate_sawing_polishing(data)
+
+@app.post("/api/invoices/sawing-polishing")
+def create_sawing_polishing_invoices(data: SawingPolishingCalcModel):
+    supplier = (data.supplier_name or "").strip()
+    if not supplier:
+        raise HTTPException(status_code=400, detail="يرجى تحديد اسم المورد / المصنع")
+    if not data.items:
+        raise HTTPException(status_code=400, detail="يرجى إدخال بنود المقاسات أولاً")
+
+    calc = calculate_sawing_polishing(data)
+    if not calc["rows"]:
+        raise HTTPException(status_code=400, detail="لا توجد بنود صالحة بمقاسات موجبة")
+
+    base_no = (data.invoice_no or "").strip() or f"بيان {datetime.now().strftime('%Y%m%d-%H%M')}"
+    inv_date = (data.invoice_date or "").strip() or datetime.now().strftime("%Y-%m-%d")
+    mode = (data.mode or "both").strip().lower()
+    if mode not in ("both", "polishing", "sawing"):
+        raise HTTPException(status_code=400, detail="نوع العملية غير صالح (both / polishing / sawing)")
+
+    # Ensure supplier account exists with account_type='supplier'
+    conn = get_connection()
+    c = conn.cursor()
+    c.execute("SELECT id FROM clients WHERE name = ?", (supplier,))
+    if not c.fetchone():
+        c.execute(
+            "INSERT INTO clients (name, account_type, notes) VALUES (?, 'supplier', ?)",
+            (supplier, "مورد رخام (بضاعة + نشر ولمعة)"),
+        )
+        conn.commit()
+    conn.close()
+
+    created = []
+    extra_note = (data.notes or "").strip()
+    p = calc["params"]
+    t = calc["totals"]
+
+    if mode in ("both", "polishing"):
+        pol_items = []
+        for r in calc["rows"]:
+            mat_lbl = r["material_name"]
+            if not mat_lbl.startswith("لمعة"):
+                mat_lbl = f"لمعة - {mat_lbl}"
+            pol_items.append(InvoiceItemModel(
+                package_no="",
+                block_no=r["block_no"],
+                material_name=mat_lbl,
+                qty=r["qty"],
+                length=r["length"],
+                width=r["width"],
+                area=r["polish_area"],
+                price=r["polish_price"],
+                is_free=False,
+                notes=r["notes"] or f"لمعة فقط ({r['polish_area']:.2f} م²)",
+            ))
+        if p["tip_amount"] > 0:
+            pol_items.append(InvoiceItemModel(
+                package_no="",
+                block_no="-",
+                material_name="إكرامية اللمعة",
+                qty=0,
+                length=0,
+                width=0,
+                area=1.0,
+                price=p["tip_amount"],
+                is_free=False,
+                notes="إكرامية تلميع",
+            ))
+
+        pol_no = base_no if ("لمع" in base_no or mode == "polishing") else f"{base_no} - لمعة"
+        pol_note_parts = [
+            f"فاتورة لمعة ({t['polish_area_m2']:.3f} م² @ {p['polishing_price_m2']:g} ج"
+            + (f" + إكرامية {p['tip_amount']:g} ج)" if p["tip_amount"] > 0 else ")")
+        ]
+        if extra_note:
+            pol_note_parts.append(extra_note)
+
+        pol_res = create_invoice(InvoiceCreateModel(
+            invoice_no=pol_no,
+            invoice_date=inv_date,
+            client_name=supplier,
+            loading_place="المنطقة الصناعية - عرب أبو ساعد",
+            supervisor="أحمد جلال",
+            discount=0,
+            paid_amount=0,
+            notes=" | ".join(pol_note_parts),
+            items=pol_items,
+        ))
+        created.append({"kind": "polishing", "invoice_id": pol_res["invoice_id"], "invoice_no": pol_res["invoice_no"], "total": t["polish_total"]})
+
+    if mode in ("both", "sawing"):
+        saw_items = []
+        for r in calc["rows"]:
+            mat_lbl = r["material_name"]
+            if not mat_lbl.startswith("نشر"):
+                mat_lbl = f"نشر بالتكعيب (م³) - {mat_lbl}"
+            saw_note = (
+                f"{int(r['qty']) if r['qty'].is_integer() else r['qty']} طاولة × "
+                f"{r['saw_length']:.2f}×{r['saw_width']:.2f} = {r['saw_area']:.3f} م² × {p['cubic_factor']:g}"
+            )
+            saw_items.append(InvoiceItemModel(
+                package_no="",
+                block_no=r["block_no"],
+                material_name=mat_lbl,
+                qty=0,
+                length=0,
+                width=0,
+                area=r["saw_m3"],
+                price=p["sawing_price_m3"],
+                is_free=False,
+                notes=saw_note,
+            ))
+
+        saw_no = base_no if ("نشر" in base_no or mode == "sawing") else f"{base_no} - نشر"
+        saw_note_parts = [
+            f"حساب النشر (+{p['length_add_cm']:g}سم طول، +{p['width_add_cm']:g}سم عرض | مسطح نشر {t['saw_area_m2']:.3f} م² × {p['cubic_factor']:g} = {t['saw_cubic_m3']:.4f} م³ @ {p['sawing_price_m3']:,.0f} ج/م³)"
+        ]
+        if extra_note:
+            saw_note_parts.append(extra_note)
+
+        saw_res = create_invoice(InvoiceCreateModel(
+            invoice_no=saw_no,
+            invoice_date=inv_date,
+            client_name=supplier,
+            loading_place="المنطقة الصناعية - عرب أبو ساعد",
+            supervisor="أحمد جلال",
+            discount=0,
+            paid_amount=0,
+            notes=" | ".join(saw_note_parts),
+            items=saw_items,
+        ))
+        created.append({"kind": "sawing", "invoice_id": saw_res["invoice_id"], "invoice_no": saw_res["invoice_no"], "total": t["saw_total"]})
+
+    return {
+        "status": "success",
+        "supplier_name": supplier,
+        "created": created,
+        "calculation": calc,
+    }
 
 # Serve Frontend static assets
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
