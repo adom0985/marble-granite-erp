@@ -37,9 +37,9 @@ class AlfaSawingPolishingTests(unittest.TestCase):
         inv_nos = [inv["invoice_no"] for inv in stmt["invoices"]]
         self.assertIn("بيان 00388 - لمعة", inv_nos)
         self.assertIn("بيان 00388 - نشر", inv_nos)
-        self.assertAlmostEqual(stmt["total_active_invoices"], 48709.86, places=2)
+        self.assertAlmostEqual(stmt["total_active_invoices"], 48509.86, places=2)
         self.assertAlmostEqual(stmt["total_payments"], 50000.00, places=2)
-        self.assertAlmostEqual(stmt["net_remaining"], -1290.14, places=2)
+        self.assertAlmostEqual(stmt["net_remaining"], -1490.14, places=2)
 
     def test_02_sawing_polishing_calc_meters_and_cm(self):
         payload = {
@@ -49,7 +49,6 @@ class AlfaSawingPolishingTests(unittest.TestCase):
             "cubic_factor": 0.033,
             "sawing_price_m3": 1350,
             "polishing_price_m2": 20,
-            "tip_amount": 200,
             "items": [
                 {"block_no": "D/26", "material_name": "ريشة 2 سم", "qty": 56, "length": 292, "width": 164},
                 {"block_no": "AD/25", "material_name": "سيلفيا 3 سم", "qty": 58, "length": 2.95, "width": 1.60},
@@ -61,11 +60,11 @@ class AlfaSawingPolishingTests(unittest.TestCase):
         body = res.json()
         totals = body["totals"]
         self.assertAlmostEqual(totals["polish_area_m2"], 727.3348, places=4)
-        self.assertAlmostEqual(totals["polish_total"], 14746.70, places=2)
+        self.assertAlmostEqual(totals["polish_total"], 14546.70, places=2)
         self.assertAlmostEqual(totals["saw_area_m2"], 762.3608, places=4)
         self.assertAlmostEqual(totals["saw_cubic_m3"], 25.1579, places=4)
         self.assertAlmostEqual(totals["saw_total"], 33963.16, places=2)
-        self.assertAlmostEqual(totals["grand_total"], 48709.86, places=2)
+        self.assertAlmostEqual(totals["grand_total"], 48509.86, places=2)
 
     def test_03_alfa_bundled_excel_and_pdfs_valid(self):
         bundled_dir = os.path.join(ROOT_DIR, "bundled_files", SUPPLIER)

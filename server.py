@@ -208,7 +208,7 @@ def calculate_sawing_polishing(data: SawingPolishingCalcModel) -> dict:
     factor = float(data.cubic_factor or 0.033)
     saw_rate = float(data.sawing_price_m3 or 1350.0)
     default_pol_rate = float(data.polishing_price_m2 if data.polishing_price_m2 is not None else 20.0)
-    tip = max(0.0, float(data.tip_amount or 0))
+    tip = 0.0
 
     rows = []
     tot_qty = 0.0
@@ -1924,19 +1924,6 @@ def create_sawing_polishing_invoices(data: SawingPolishingCalcModel):
                 price=r["polish_price"],
                 is_free=False,
                 notes=r["notes"] or f"لمعة فقط ({r['polish_area']:.2f} م²)",
-            ))
-        if p["tip_amount"] > 0:
-            pol_items.append(InvoiceItemModel(
-                package_no="",
-                block_no="-",
-                material_name="إكرامية اللمعة",
-                qty=0,
-                length=0,
-                width=0,
-                area=1.0,
-                price=p["tip_amount"],
-                is_free=False,
-                notes="إكرامية تلميع",
             ))
 
         pol_no = base_no if ("لمع" in base_no or mode == "polishing") else f"{base_no} - لمعة"

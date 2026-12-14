@@ -3077,7 +3077,7 @@ function collectSawingPolishingPayload(mode = "both") {
   const factor = parseFloat(document.getElementById("saw-cubic-factor")?.value) || 0.033;
   const sawPriceM3 = parseFloat(document.getElementById("saw-price-m3")?.value) || 1350;
   const polPriceM2 = parseFloat(document.getElementById("saw-polish-price")?.value) || 0;
-  const tipAmount = parseFloat(document.getElementById("saw-tip-amount")?.value) || 0;
+  const tipAmount = 0;
 
   const items = [];
   document.querySelectorAll("#saw-calc-tbody tr").forEach((tr) => {
@@ -3120,7 +3120,7 @@ function recalcSawingPolishingModal() {
   const factor = parseFloat(document.getElementById("saw-cubic-factor")?.value) || 0.033;
   const sawRate = parseFloat(document.getElementById("saw-price-m3")?.value) || 1350;
   const polRate = parseFloat(document.getElementById("saw-polish-price")?.value) || 0;
-  const tip = Math.max(0, parseFloat(document.getElementById("saw-tip-amount")?.value) || 0);
+  const tip = 0;
 
   let totPolArea = 0;
   let totPolAmt = 0;
