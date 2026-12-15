@@ -19,14 +19,14 @@ class StatementVerificationTests(unittest.TestCase):
         inv = c.execute("SELECT COUNT(*) cnt, ROUND(SUM(net_amount), 2) tot FROM invoices WHERE client_name = 'الحاج صلاح' AND status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب')").fetchone()
         pay = c.execute("SELECT COUNT(*) cnt, ROUND(SUM(amount_egp), 2) tot FROM client_payments WHERE client_name = 'الحاج صلاح' AND COALESCE(is_outside, 0) = 0").fetchone()
 
-        self.assertEqual(inv['cnt'], 12)
-        self.assertEqual(inv['tot'], 1745210.76)
+        self.assertEqual(inv['cnt'], 13)
+        self.assertEqual(inv['tot'], 1839375.26)
 
         self.assertEqual(pay['cnt'], 5)
         self.assertEqual(pay['tot'], 783700.00)
 
         remaining = round(inv['tot'] - pay['tot'], 2)
-        self.assertEqual(remaining, 961510.76)
+        self.assertEqual(remaining, 1055675.26)
 
         # Check outside-account invoice 96 exists under Haj Salah but excluded from balance
         inv_outside = c.execute("SELECT invoice_no, net_amount, status FROM invoices WHERE id = 96").fetchone()
@@ -79,14 +79,14 @@ class StatementVerificationTests(unittest.TestCase):
         inv = c.execute("SELECT COUNT(*) cnt, ROUND(SUM(net_amount), 2) tot FROM invoices WHERE client_name = 'عيسى'").fetchone()
         pay = c.execute("SELECT COUNT(*) cnt, ROUND(SUM(amount_egp), 2) tot FROM client_payments WHERE client_name = 'عيسى'").fetchone()
 
-        self.assertEqual(inv['cnt'], 2)
-        self.assertEqual(inv['tot'], 221088.25)
+        self.assertEqual(inv['cnt'], 3)
+        self.assertEqual(inv['tot'], 303261.75)
 
-        self.assertEqual(pay['cnt'], 1)
-        self.assertEqual(pay['tot'], 40000.00)
+        self.assertEqual(pay['cnt'], 2)
+        self.assertEqual(pay['tot'], 203261.75)
 
         remaining = round(inv['tot'] - pay['tot'], 2)
-        self.assertEqual(remaining, 181088.25)
+        self.assertEqual(remaining, 100000.00)
 
     def test_haj_salah_pdf_statement_generation(self):
         import fitz
@@ -98,9 +98,9 @@ class StatementVerificationTests(unittest.TestCase):
         doc = fitz.open(stream=pdf_bytes, filetype="pdf")
         self.assertEqual(len(doc), 1)
         text = doc[0].get_text()
-        self.assertIn("1,745,210.76", text)
+        self.assertIn("1,839,375.26", text)
         self.assertIn("783,700.00", text)
-        self.assertIn("961,510.76", text)
+        self.assertIn("1,055,675.26", text)
         self.assertIn("230,000.00", text)
         doc.close()
 
@@ -114,9 +114,9 @@ class StatementVerificationTests(unittest.TestCase):
         doc = fitz.open(stream=pdf_bytes, filetype="pdf")
         self.assertEqual(len(doc), 1)
         text = doc[0].get_text()
-        self.assertIn("221,088.25", text)
-        self.assertIn("40,000.00", text)
-        self.assertIn("181,088.25", text)
+        self.assertIn("303,261.75", text)
+        self.assertIn("203,261.75", text)
+        self.assertIn("100,000.00", text)
         doc.close()
 
     def test_mostafa_sheikhon_statement(self):
@@ -172,16 +172,16 @@ class StatementVerificationTests(unittest.TestCase):
 
         stmt = server.get_client_statement("الحاج صلاح")
         # Main account must remain completely untouched by Volakas outside invoices & payments
-        self.assertEqual(stmt["total_active_invoices"], 1745210.76)
+        self.assertEqual(stmt["total_active_invoices"], 1839375.26)
         self.assertEqual(stmt["total_payments"], 783700.00)
-        self.assertEqual(stmt["net_remaining"], 961510.76)
+        self.assertEqual(stmt["net_remaining"], 1055675.26)
 
         # Separate Volakas outside account
         self.assertEqual(len(stmt["outside_account_invoices"]), 2)
         self.assertEqual(stmt["outside_total_invoices"], 1004242.16)
-        self.assertEqual(len(stmt["outside_account_payments"]), 2)
-        self.assertEqual(stmt["outside_total_payments"], 731000.00)
-        self.assertEqual(stmt["outside_net_remaining"], 273242.16)
+        self.assertEqual(len(stmt["outside_account_payments"]), 3)
+        self.assertEqual(stmt["outside_total_payments"], 956000.00)
+        self.assertEqual(stmt["outside_net_remaining"], 48242.16)
 
         pdf_bytes = generate_outside_account_statement_pdf("الحاج صلاح", conn=self.conn)
         self.assertGreater(len(pdf_bytes), 5000)
@@ -189,8 +189,8 @@ class StatementVerificationTests(unittest.TestCase):
         self.assertEqual(len(doc), 1)
         txt = doc[0].get_text()
         self.assertIn("1,004,242.16", txt)
-        self.assertIn("731,000.00", txt)
-        self.assertIn("273,242.16", txt)
+        self.assertIn("956,000.00", txt)
+        self.assertIn("48,242.16", txt)
         doc.close()
 
 if __name__ == "__main__":
