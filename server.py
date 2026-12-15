@@ -1371,9 +1371,15 @@ def get_clients():
         COALESCE(inv.total_pieces_count, 0) AS total_pieces_count,
         ROUND(COALESCE(inv.total_area_sum, 0), 2) AS total_area_sum,
         COALESCE(inv.outside_count, 0) AS outside_count,
+        ROUND(COALESCE(inv.outside_invoiced, 0), 2) AS outside_total_invoiced,
+        ROUND(COALESCE(pay_out.outside_paid, 0), 2) AS outside_total_paid,
+        ROUND(COALESCE(inv.outside_invoiced, 0) - COALESCE(pay_out.outside_paid, 0), 2) AS outside_net_remaining,
         COALESCE(pay.payments_count, 0) AS payments_count,
         ROUND(COALESCE(pay.total_paid, 0), 2) AS total_paid,
-        ROUND(COALESCE(inv.total_invoiced, 0) - COALESCE(pay.total_paid, 0), 2) AS net_remaining
+        ROUND(COALESCE(inv.total_invoiced, 0) - COALESCE(pay.total_paid, 0), 2) AS net_remaining,
+        ROUND(COALESCE(inv.total_invoiced, 0) + COALESCE(inv.outside_invoiced, 0), 2) AS combined_total_invoiced,
+        ROUND(COALESCE(pay.total_paid, 0) + COALESCE(pay_out.outside_paid, 0), 2) AS combined_total_paid,
+        ROUND((COALESCE(inv.total_invoiced, 0) + COALESCE(inv.outside_invoiced, 0)) - (COALESCE(pay.total_paid, 0) + COALESCE(pay_out.outside_paid, 0)), 2) AS combined_net_remaining
     FROM clients c
     LEFT JOIN (
         SELECT
@@ -1382,7 +1388,8 @@ def get_clients():
             SUM(CASE WHEN status IS NULL OR status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب') THEN net_amount ELSE 0 END) AS total_invoiced,
             SUM(CASE WHEN status IS NULL OR status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب') THEN total_pieces ELSE 0 END) AS total_pieces_count,
             SUM(CASE WHEN status IS NULL OR status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب') THEN total_area ELSE 0 END) AS total_area_sum,
-            SUM(CASE WHEN status = 'خارج الحساب' THEN 1 ELSE 0 END) AS outside_count
+            SUM(CASE WHEN status = 'خارج الحساب' THEN 1 ELSE 0 END) AS outside_count,
+            SUM(CASE WHEN status = 'خارج الحساب' THEN net_amount ELSE 0 END) AS outside_invoiced
         FROM invoices
         GROUP BY client_name
     ) inv ON c.name = inv.client_name
@@ -1395,6 +1402,14 @@ def get_clients():
         WHERE COALESCE(is_outside, 0) = 0
         GROUP BY client_name
     ) pay ON c.name = pay.client_name
+    LEFT JOIN (
+        SELECT
+            client_name,
+            COALESCE(SUM(amount_egp), 0) AS outside_paid
+        FROM client_payments
+        WHERE COALESCE(is_outside, 0) = 1
+        GROUP BY client_name
+    ) pay_out ON c.name = pay_out.client_name
     WHERE COALESCE(c.account_type, 'client') != 'archived'
     ORDER BY net_remaining DESC, total_invoiced DESC, c.name ASC
     """)
@@ -1538,6 +1553,9 @@ def get_client_statement(client_name: str):
         "outside_total_invoices": outside_total_invoices,
         "outside_total_payments": outside_total_payments,
         "outside_net_remaining": outside_net_remaining,
+        "combined_total_invoices": round(total_active_invoices + outside_total_invoices, 2),
+        "combined_total_payments": round(total_payments + outside_total_payments, 2),
+        "combined_net_remaining": round(net_remaining + outside_net_remaining, 2),
         "payments": payments
     }
 

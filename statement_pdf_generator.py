@@ -44,7 +44,7 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
     """, (client_name,)).fetchall()
 
     outside_rows = c.execute("""
-        SELECT invoice_no, invoice_date, net_amount
+        SELECT invoice_no, invoice_date, total_pieces, total_area, net_amount
         FROM invoices
         WHERE client_name = ? AND status = 'خارج الحساب'
         ORDER BY invoice_date ASC, id ASC
@@ -497,10 +497,268 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
     </html>
     """
 
-    doc = pymupdf.open()
-    page = doc.new_page(width=842, height=595)  # A4 Landscape
-    rect = pymupdf.Rect(16, 14, 826, 581)
-    page.insert_htmlbox(rect, html_content)
+    if outside_rows:
+        outside_tot_inv = round(sum(float(r["net_amount"] or 0) for r in outside_rows), 2)
+        outside_tot_paid = round(sum(float(r["amount_egp"] or 0) for r in outside_pay_rows), 2)
+        outside_rem = round(outside_tot_inv - outside_tot_paid, 2)
+        outside_pcs = sum(float(r["total_pieces"] or 0) for r in outside_rows)
+        outside_area = sum(float(r["total_area"] or 0) for r in outside_rows)
+        out_names = "، ".join(str(r["invoice_no"]) for r in outside_rows)
+
+        comb_inv = round(total_invoices_amt + outside_tot_inv, 2)
+        comb_paid = round(total_paid_amt + outside_tot_paid, 2)
+        comb_rem = round(comb_inv - comb_paid, 2)
+        comb_pcs = total_pcs + outside_pcs
+        comb_area = total_area + outside_area
+
+        # Page 1: Brand header + Combined KPIs + Full Invoices Table (Main invoices + Volakas as 1 clear row)
+        p1_html = f"""
+        <!DOCTYPE html>
+        <html lang="ar">
+        <head>
+        <meta charset="utf-8">
+        <style>
+            body {{ font-family: 'Segoe UI', Tahoma, Arial, sans-serif; margin: 0; padding: 0; color: #0f172a; line-height: 1.26; }}
+            table {{ width: 100%; border-collapse: collapse; }}
+            .brand-banner {{ background-color: #0f2942; color: #ffffff; border-bottom: 3px solid #c8943a; margin-bottom: 8px; }}
+            .brand-banner td {{ padding: 8px 12px; vertical-align: middle; }}
+            .brand-title {{ font-size: 15.5px; font-weight: 900; color: #ffffff; text-align: left; direction: rtl; }}
+            .brand-sub {{ font-size: 9.2px; color: #e8c47a; font-weight: 700; margin-top: 2px; text-align: left; direction: rtl; }}
+            .status-pill {{ background-color: #065f46; color: #ecfdf5; border: 1px solid #34d399; padding: 2px 7px; font-size: 9px; font-weight: 900; display: inline; }}
+            .meta-pill {{ color: #e2e8f0; font-size: 9.5px; font-weight: 700; text-align: left; }}
+            .kpi-strip {{ margin-bottom: 9px; border-spacing: 6px 0; border-collapse: separate; }}
+            .kpi-box {{ border: 1px solid #cbd5e1; padding: 6px 10px; text-align: center; width: 33.33%; }}
+            .kpi-box-debit {{ background-color: #f0f6fc; border-top: 3px solid #0f2942; }}
+            .kpi-box-credit {{ background-color: #ecfdf5; border-top: 3px solid #047857; }}
+            .kpi-box-rem {{ background-color: #fef2f2; border-top: 3px solid #b91c1c; }}
+            .kpi-box-lbl {{ font-size: 9px; font-weight: 800; color: #475569; margin-bottom: 2px; direction: rtl; }}
+            .kpi-box-val {{ font-size: 14px; font-weight: 900; direction: ltr; }}
+            .kpi-box-sub {{ font-size: 8px; font-weight: 700; color: #64748b; margin-top: 2px; direction: rtl; }}
+            .data-table {{ border: 1px solid #94a3b8; }}
+            .sec-hdr-navy {{ background-color: #0f2942; color: #ffffff; padding: 5px 10px; font-size: 10.5px; font-weight: 900; text-align: left; direction: rtl; border-bottom: 2px solid #c8943a; }}
+            .col-th {{ background-color: #1e3a5f; color: #ffffff; font-size: 9px; font-weight: 800; padding: 4.5px 5px; border: 1px solid #33537a; text-align: center; }}
+            .data-table tbody td {{ font-size: 9.2px; padding: 3.4px 5px; border: 1px solid #cbd5e1; text-align: center; vertical-align: middle; }}
+            .sub-row {{ background-color: #f1f5f9; font-weight: 900; color: #0f2942; border-top: 1.5px solid #64748b; }}
+            .vol-row {{ background-color: #fffbeb; font-weight: 800; color: #92400e; }}
+            .tot-row-navy {{ background-color: #e6eff8; font-weight: 900; color: #0f2942; border-top: 2px solid #0f2942; }}
+        </style>
+        </head>
+        <body>
+            <table class="brand-banner">
+                <tr>
+                    <td style="text-align:left; width:40%;">
+                        <div class="meta-pill">
+                            <span class="status-pill">صفحة 1 من 2</span> &nbsp;|&nbsp; المسؤول: أحمد جلال &nbsp;|&nbsp; {today_str}
+                        </div>
+                    </td>
+                    <td style="text-align:left; direction:rtl; width:60%;">
+                        <div class="brand-title">{_esc(header_role)}: {_esc(client_name)} (الشامل: العادي + الفولاكوس)</div>
+                        <div class="brand-sub">القرش للرخام والجرانيت • بيان مالي موحد يوضح الحساب العادي + حساب الفولاكوس معاً{phone_part}</div>
+                    </td>
+                </tr>
+            </table>
+
+            <table class="kpi-strip">
+                <tr>
+                    <td class="kpi-box kpi-box-rem">
+                        <div class="kpi-box-lbl">صافي المتبقي الكلي عند {_esc(client_name)}</div>
+                        <div class="kpi-box-val" style="color:#b91c1c;">{comb_rem:,.2f} ج</div>
+                        <div class="kpi-box-sub">عادي: {net_remaining:,.2f} ج + فولاكوس: {outside_rem:,.2f} ج</div>
+                    </td>
+                    <td class="kpi-box kpi-box-credit">
+                        <div class="kpi-box-lbl">إجمالي كل الواصل ({len(pay_rows) + len(outside_pay_rows)} دفعات)</div>
+                        <div class="kpi-box-val" style="color:#047857;">{comb_paid:,.2f} ج</div>
+                        <div class="kpi-box-sub">عادي: {total_paid_amt:,.2f} ج + فولاكوس: {outside_tot_paid:,.2f} ج</div>
+                    </td>
+                    <td class="kpi-box kpi-box-debit">
+                        <div class="kpi-box-lbl">إجمالي كل الفواتير (عادي + فولاكوس)</div>
+                        <div class="kpi-box-val" style="color:#0f2942;">{comb_inv:,.2f} ج</div>
+                        <div class="kpi-box-sub">عادي ({inv_count}): {total_invoices_amt:,.2f} ج + فولاكوس ({len(outside_rows)}): {outside_tot_inv:,.2f} ج</div>
+                    </td>
+                </tr>
+            </table>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th colspan="7" class="sec-hdr-navy">
+                            سجل فواتير {_esc(client_name)} — الحساب العادي ({inv_count} فواتير) + بند الفولاكوس المجمع
+                        </th>
+                    </tr>
+                    <tr>
+                        <th class="col-th">ملاحظات وبيان الصنف</th>
+                        <th class="col-th">المبلغ المستحق (ج)</th>
+                        <th class="col-th">المسطح (م²)</th>
+                        <th class="col-th">القطع</th>
+                        <th class="col-th">رقم وبيان الفاتورة</th>
+                        <th class="col-th">التاريخ</th>
+                        <th class="col-th">م</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {inv_rows_html}
+                    <tr class="sub-row">
+                        <td style="text-align:left; direction:rtl; padding-right:8px; font-size:8.8px;">إجمالي الحساب العادي ({total_pcs:,.0f} قطعة • {total_area:,.3f} م²)</td>
+                        <td style="font-size:10.5px;">{total_invoices_amt:,.2f}</td>
+                        <td>{total_area:,.3f}</td>
+                        <td>{total_pcs:,.0f}</td>
+                        <td colspan="3" style="text-align:left; direction:rtl; padding-right:8px;">مجموع الحساب العادي ({inv_count} فواتير)</td>
+                    </tr>
+                    <tr class="vol-row">
+                        <td style="text-align:left; direction:rtl; padding-right:8px; font-size:8.6px;">يشمل ({_esc(out_names)}) — واصل: {outside_tot_paid:,.2f} ج | متبقي: {outside_rem:,.2f} ج (له كشف تفصيلي مستقل)</td>
+                        <td style="font-size:10.5px; font-weight:900; color:#92400e;">{outside_tot_inv:,.2f}</td>
+                        <td>{outside_area:,.3f}</td>
+                        <td>{outside_pcs:,.0f}</td>
+                        <td style="font-weight:900; color:#92400e; direction:rtl;">حساب الفولاكوس (بند مجمع)</td>
+                        <td style="direction:ltr;">{len(outside_rows)} فواتير</td>
+                        <td style="color:#92400e; font-weight:900;">★</td>
+                    </tr>
+                    <tr class="tot-row-navy">
+                        <td style="text-align:left; direction:rtl; padding-right:8px; font-size:9px;">الإجمالي الكلي على {_esc(client_name)} ({comb_pcs:,.0f} قطعة • {comb_area:,.3f} م²)</td>
+                        <td style="font-size:11.5px;">{comb_inv:,.2f}</td>
+                        <td>{comb_area:,.3f}</td>
+                        <td>{comb_pcs:,.0f}</td>
+                        <td colspan="3" style="text-align:left; direction:rtl; padding-right:8px;">إجمالي كل الفواتير (العادي + الفولاكوس)</td>
+                    </tr>
+                </tbody>
+            </table>
+        </body>
+        </html>
+        """
+
+        # Page 2: Payments ledger (Main payments + Volakas payments as 1 clear row) + Dual Account Breakdown Summary Table
+        p2_html = f"""
+        <!DOCTYPE html>
+        <html lang="ar">
+        <head>
+        <meta charset="utf-8">
+        <style>
+            body {{ font-family: 'Segoe UI', Tahoma, Arial, sans-serif; margin: 0; padding: 0; color: #0f172a; line-height: 1.3; }}
+            table {{ width: 100%; border-collapse: collapse; }}
+            .brand-banner {{ background-color: #0f2942; color: #ffffff; border-bottom: 3px solid #c8943a; margin-bottom: 12px; }}
+            .brand-banner td {{ padding: 8px 12px; vertical-align: middle; }}
+            .brand-title {{ font-size: 14.5px; font-weight: 900; color: #ffffff; text-align: left; direction: rtl; }}
+            .brand-sub {{ font-size: 9px; color: #e8c47a; font-weight: 700; margin-top: 2px; text-align: left; direction: rtl; }}
+            .status-pill {{ background-color: #065f46; color: #ecfdf5; border: 1px solid #34d399; padding: 2px 7px; font-size: 9px; font-weight: 900; display: inline; }}
+            .meta-pill {{ color: #e2e8f0; font-size: 9.5px; font-weight: 700; text-align: left; }}
+            .data-table {{ border: 1px solid #94a3b8; margin-bottom: 14px; }}
+            .sec-hdr-green {{ background-color: #065f46; color: #ffffff; padding: 6px 10px; font-size: 11px; font-weight: 900; text-align: left; direction: rtl; border-bottom: 2px solid #34d399; }}
+            .sec-hdr-navy {{ background-color: #0f2942; color: #ffffff; padding: 6px 10px; font-size: 11px; font-weight: 900; text-align: left; direction: rtl; border-bottom: 2px solid #c8943a; }}
+            .col-th {{ background-color: #1e3a5f; color: #ffffff; font-size: 9.5px; font-weight: 800; padding: 5px 6px; border: 1px solid #33537a; text-align: center; }}
+            .data-table tbody td {{ font-size: 9.8px; padding: 5.5px 7px; border: 1px solid #cbd5e1; text-align: center; vertical-align: middle; }}
+            .vol-row {{ background-color: #fffbeb; font-weight: 800; color: #92400e; }}
+            .tot-row-green {{ background-color: #dcfce7; font-weight: 900; color: #065f46; border-top: 2px solid #047857; }}
+            .grand-row {{ background-color: #fbf3df; font-weight: 900; color: #0f2942; border-top: 2px solid #c8943a; font-size: 11.5px; }}
+            .note-box {{ margin-top: 8px; padding: 7px 10px; background-color: #f8fafc; border: 1px solid #cbd5e1; border-right: 4px solid #0f2942; color: #334155; font-size: 9.2px; font-weight: 700; text-align: left; direction: rtl; }}
+        </style>
+        </head>
+        <body>
+            <table class="brand-banner">
+                <tr>
+                    <td style="text-align:left; width:38%;">
+                        <div class="meta-pill">
+                            <span class="status-pill">صفحة 2 من 2</span> &nbsp;|&nbsp; المسؤول: أحمد جلال &nbsp;|&nbsp; {today_str}
+                        </div>
+                    </td>
+                    <td style="text-align:left; direction:rtl; width:62%;">
+                        <div class="brand-title">سجل الواصل وخلاصة الحساب الشامل — {_esc(client_name)}</div>
+                        <div class="brand-sub">توضيح الحساب العادي + حساب الفولاكوس والإجمالي الكلي المستحق عند {_esc(client_name)}</div>
+                    </td>
+                </tr>
+            </table>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th colspan="5" class="sec-hdr-green">
+                            سجل الدفعات النقدية المسددة (الواصل) — الحساب العادي ({len(pay_rows)} دفعات) + إجمالي واصل الفولاكوس ({len(outside_pay_rows)} دفعات)
+                        </th>
+                    </tr>
+                    <tr>
+                        <th class="col-th">ملاحظات الدفعة</th>
+                        <th class="col-th">طريقة السداد</th>
+                        <th class="col-th">المبلغ (ج)</th>
+                        <th class="col-th">التاريخ</th>
+                        <th class="col-th">م</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {pay_rows_html}
+                    <tr style="background-color:#f1f5f9; font-weight:900;">
+                        <td colspan="2" style="text-align:left; direction:rtl; padding-right:8px; color:#334155;">مجموع واصل الحساب العادي ({len(pay_rows)} دفعات)</td>
+                        <td style="color:#047857; font-weight:900; direction:ltr;">{total_paid_amt:,.2f} ج</td>
+                        <td colspan="2" style="color:#475569;">الحساب العادي</td>
+                    </tr>
+                    <tr class="vol-row">
+                        <td style="text-align:left; direction:rtl; padding-right:8px; font-weight:800; color:#92400e;">إجمالي الواصل في حساب الفولاكوس ({len(outside_pay_rows)} دفعات — بالتفصيل في كشف الفولاكوس المستقل)</td>
+                        <td style="font-weight:700; color:#92400e;">نقداً</td>
+                        <td style="font-weight:900; color:#047857; direction:ltr;">{outside_tot_paid:,.2f} ج</td>
+                        <td style="color:#92400e; font-weight:800;">{len(outside_pay_rows)} دفعات</td>
+                        <td style="color:#92400e; font-weight:900;">★</td>
+                    </tr>
+                    <tr class="tot-row-green">
+                        <td colspan="2" style="text-align:left; direction:rtl; padding-right:8px; font-size:10.5px;">إجمالي كل الواصل من {_esc(client_name)} (العادي + الفولاكوس)</td>
+                        <td style="font-size:12px; direction:ltr;">{comb_paid:,.2f} ج</td>
+                        <td colspan="2" style="font-size:10.5px;">الإجمالي الكلي للواصل</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- Visual L -> R: المتبقي (L) -> الواصل -> إجمالي الفواتير -> الحساب (R) -->
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th colspan="4" class="sec-hdr-navy">
+                            الخلاصة المالية الموحدة — جميع المستحقات عند {_esc(client_name)} (العادي + الفولاكوس)
+                        </th>
+                    </tr>
+                    <tr>
+                        <th class="col-th" style="width:24%;">صافي المتبقي (ج)</th>
+                        <th class="col-th" style="width:24%;">إجمالي الواصل (ج)</th>
+                        <th class="col-th" style="width:24%;">إجمالي الفواتير (ج)</th>
+                        <th class="col-th" style="width:28%;">الحساب / البيان</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="font-weight:900; color:#b91c1c; font-size:11px; direction:ltr;">{net_remaining:,.2f} ج</td>
+                        <td style="font-weight:900; color:#047857; font-size:11px; direction:ltr;">{total_paid_amt:,.2f} ج</td>
+                        <td style="font-weight:900; color:#0f2942; font-size:11px; direction:ltr;">{total_invoices_amt:,.2f} ج</td>
+                        <td style="font-weight:900; color:#0f2942; text-align:left; direction:rtl; padding-right:10px;">الحساب العادي ({inv_count} فواتير • {len(pay_rows)} دفعات)</td>
+                    </tr>
+                    <tr class="vol-row">
+                        <td style="font-weight:900; color:#b91c1c; font-size:11px; direction:ltr;">{outside_rem:,.2f} ج</td>
+                        <td style="font-weight:900; color:#047857; font-size:11px; direction:ltr;">{outside_tot_paid:,.2f} ج</td>
+                        <td style="font-weight:900; color:#92400e; font-size:11px; direction:ltr;">{outside_tot_inv:,.2f} ج</td>
+                        <td style="font-weight:900; color:#92400e; text-align:left; direction:rtl; padding-right:10px;">حساب الفولاكوس — بند مجمع ({len(outside_rows)} فواتير • {len(outside_pay_rows)} دفعات)</td>
+                    </tr>
+                    <tr class="grand-row">
+                        <td style="color:#b91c1c; font-size:13.5px; direction:ltr;">{comb_rem:,.2f} ج</td>
+                        <td style="color:#047857; font-size:12.5px; direction:ltr;">{comb_paid:,.2f} ج</td>
+                        <td style="color:#0f2942; font-size:12.5px; direction:ltr;">{comb_inv:,.2f} ج</td>
+                        <td style="color:#0f2942; font-size:11.5px; text-align:left; direction:rtl; padding-right:10px;">الإجمالي الكلي المستحق عند {_esc(client_name)}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="note-box">
+                ملحوظة: حساب الفولاكوس ({_esc(out_names)}) مُدرج أعلاه كبند واحد مجمّع لتوضيح إجمالي الرصيد الكلي عند {_esc(client_name)}، كما يتوفر له كشف حساب مستقل مفصّل بالفواتير والدفعات.
+            </div>
+        </body>
+        </html>
+        """
+
+        doc = pymupdf.open()
+        rect = pymupdf.Rect(16, 14, 826, 581)
+        p1 = doc.new_page(width=842, height=595)
+        p1.insert_htmlbox(rect, p1_html)
+        p2 = doc.new_page(width=842, height=595)
+        p2.insert_htmlbox(rect, p2_html)
+    else:
+        doc = pymupdf.open()
+        page = doc.new_page(width=842, height=595)  # A4 Landscape
+        rect = pymupdf.Rect(16, 14, 826, 581)
+        page.insert_htmlbox(rect, html_content)
 
     pdf_bytes = doc.tobytes()
 

@@ -454,7 +454,10 @@ function renderVipCards(clients) {
         : `<span class="badge badge-primary">عميل (لنا)</span>`;
 
     const outsideHtml = (c.outside_count || 0) > 0
-      ? `<div class="vip-outside-pill"><i class="fa-solid fa-circle-info"></i> + ${c.outside_count} فاتورة منفصلة خارج الحساب</div>`
+      ? `<div class="vip-outside-pill" style="display:flex; flex-direction:column; gap:3px; padding:7px 10px; line-height:1.45;">
+          <div><i class="fa-solid fa-gem"></i> <strong>الفولاكوس (${c.outside_count}):</strong> إجمالي ${fmtMoney(c.outside_total_invoiced || 0)} • واصل ${fmtMoney(c.outside_total_paid || 0)} • متبقي <strong>${fmtMoney(c.outside_net_remaining || 0)} ج</strong></div>
+          <div style="color:#0f2942; font-weight:900; border-top:1px dashed rgba(146,64,14,0.3); padding-top:3px;"><i class="fa-solid fa-layer-group"></i> إجمالي الكل عند ${safeName}: واصل ${fmtMoney(c.combined_total_paid || 0)} • متبقي كلي <strong style="color:#b91c1c;">${fmtMoney(c.combined_net_remaining || 0)} ج</strong></div>
+        </div>`
       : "";
 
     const pdfUrl = buildDownloadUrl(`/api/clients/${encodedName}/statement/pdf`);
@@ -2004,7 +2007,9 @@ function renderOutsideAccountInvoices(stmt) {
   const outPdfBtn = document.getElementById("stmt-outside-pdf-btn");
   if (!section || !tbody) return;
 
+  const combBanner = document.getElementById("stmt-combined-banner");
   if (!outsideList.length && !outsidePays.length) {
+    if (combBanner) combBanner.style.display = "none";
     section.style.display = "none";
     tbody.innerHTML = "";
     if (payTbody) payTbody.innerHTML = "";
@@ -2030,6 +2035,20 @@ function renderOutsideAccountInvoices(stmt) {
     setEl("stmt-out-inv-tot", `${fmtMoney(outInvTot)} ج.م`);
     setEl("stmt-out-pay-tot", `${fmtMoney(outPayTot)} ج.م`);
     setEl("stmt-out-rem-tot", `${fmtMoney(outRemTot)} ج.م`);
+  }
+  if (combBanner) {
+    const mainInv = Number(stmt?.total_active_invoices || 0);
+    const mainPay = Number(stmt?.total_payments || 0);
+    const combInv = Number(stmt?.combined_total_invoices ?? (mainInv + outInvTot));
+    const combPay = Number(stmt?.combined_total_payments ?? (mainPay + outPayTot));
+    const combRem = Number(stmt?.combined_net_remaining ?? (combInv - combPay));
+    const setC = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    setC("stmt-comb-client-name", stmt?.client_name || "العميل");
+    setC("stmt-comb-vol-line", `الفولاكوس: ${fmtMoney(outInvTot)} ج | واصل: ${fmtMoney(outPayTot)} ج | متبقي: ${fmtMoney(outRemTot)} ج`);
+    setC("stmt-comb-inv", `${fmtMoney(combInv)} ج.م`);
+    setC("stmt-comb-pay", `${fmtMoney(combPay)} ج.م`);
+    setC("stmt-comb-rem", `${fmtMoney(combRem)} ج.م`);
+    combBanner.style.display = "block";
   }
 
   tbody.innerHTML = outsideList.map((inv) => `
