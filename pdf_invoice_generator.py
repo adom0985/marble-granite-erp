@@ -6,10 +6,15 @@ from collections import defaultdict
 import pymupdf
 
 
+import re as _re
+
 def _esc(val) -> str:
     if val is None:
         return ""
-    return html.escape(str(val))
+    s = html.escape(str(val))
+    s = _re.sub(r"(\d+\s*/\s*\d+(?:\s*/\s*\d+)?)", "\u200e\\1\u200e", s)
+    s = s.replace("(", "\u200f(").replace(")", ")\u200f")
+    return s
 
 
 def _fmt_date(val) -> str:
@@ -405,9 +410,9 @@ def generate_invoice_pdf(invoice_dict, output_path):
             or all(("م³" in str(it.get("material_name") or "") or "تكعيب" in str(it.get("material_name") or "")) for it in items)
         )
     )
-    area_col_header = "التكعيب (م³)" if is_sawing_m3 else "المسطح (م²)"
-    area_sum_header = "التكعيب (م³)" if is_sawing_m3 else "الأمتار (م²)"
-    area_kpi_label = "إجمالي التكعيب (نشر):" if is_sawing_m3 else "إجمالي المسطح:"
+    area_col_header = "التكعيب ‏(م³)‏" if is_sawing_m3 else "المسطح ‏(م²)‏"
+    area_sum_header = "التكعيب ‏(م³)‏" if is_sawing_m3 else "الأمتار ‏(م²)‏"
+    area_kpi_label = "إجمالي التكعيب ‏(نشر)‏:" if is_sawing_m3 else "إجمالي المسطح:"
     area_unit_str = "m³" if is_sawing_m3 else "m²"
 
     # Visual L -> R columns so Arabic reads R -> L:
@@ -416,8 +421,8 @@ def generate_invoice_pdf(invoice_dict, output_path):
     <thead>
         <tr>
             <th style="width:9%;">ملاحظات</th>
-            <th style="width:12%;">الإجمالي ({cur_short})</th>
-            <th style="width:9%;">السعر ({cur_short})</th>
+            <th style="width:12%;">الإجمالي ‏({cur_short})‏</th>
+            <th style="width:9%;">السعر ‏({cur_short})‏</th>
             <th style="width:11%;">{area_col_header}</th>
             <th style="width:7%;">العرض</th>
             <th style="width:7%;">الطول</th>
@@ -480,7 +485,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
                     <tr><th colspan="2" class="kpi-hdr">خلاصة الفاتورة المعتمدة</th></tr>
                     <tr>
                         <td class="kpi-val">{tot_q_str}</td>
-                        <td class="kpi-lbl">إجمالي العدد (طاولة / قطعة):</td>
+                        <td class="kpi-lbl">إجمالي العدد ‏(طاولة / قطعة)‏:</td>
                     </tr>
                     <tr>
                         <td class="kpi-val">{tot_area:,.3f} {area_unit_str}</td>
@@ -496,9 +501,9 @@ def generate_invoice_pdf(invoice_dict, output_path):
             <td style="width:63%;">
                 <table class="summary-table">
                     <thead>
-                        <tr><th colspan="5" class="sum-title">ملخص الجرار والأصناف (مجمع حسب الخامة)</th></tr>
+                        <tr><th colspan="5" class="sum-title">ملخص الجرار والأصناف ‏(مجمع حسب الخامة)‏</th></tr>
                         <tr class="sum-sub">
-                            <th style="width:21%;">الإجمالي ({cur_short})</th>
+                            <th style="width:21%;">الإجمالي ‏({cur_short})‏</th>
                             <th style="width:15%;">السعر</th>
                             <th style="width:18%;">{area_sum_header}</th>
                             <th style="width:14%;">الطاولات</th>
@@ -529,7 +534,7 @@ def generate_invoice_pdf(invoice_dict, output_path):
     )
     verify_code_html = f'''
     <div style="margin-top:5px; padding:3px 8px; border-top:1px dashed #cbd5e1; font-size:8px; color:#64748b; text-align:left; direction:rtl;">
-        كود التحقق الرقمي للفاتورة: <strong style="color:#0f2942; direction:ltr;">ALQ-{ver_hash}</strong> &nbsp;|&nbsp; القرش للرخام والجرانيت (بيان معتمد إلكترونياً)
+        كود التحقق الرقمي للفاتورة: <strong style="color:#0f2942; direction:ltr;">ALQ-{ver_hash}</strong> &nbsp;|&nbsp; القرش للرخام والجرانيت ‏(بيان معتمد إلكترونياً)‏
     </div>
     '''
     notes_html = ""
