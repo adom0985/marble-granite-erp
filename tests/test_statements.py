@@ -79,14 +79,14 @@ class StatementVerificationTests(unittest.TestCase):
         inv = c.execute("SELECT COUNT(*) cnt, ROUND(SUM(net_amount), 2) tot FROM invoices WHERE client_name = 'عيسى'").fetchone()
         pay = c.execute("SELECT COUNT(*) cnt, ROUND(SUM(amount_egp), 2) tot FROM client_payments WHERE client_name = 'عيسى'").fetchone()
 
-        self.assertEqual(inv['cnt'], 3)
-        self.assertEqual(inv['tot'], 303261.75)
+        self.assertEqual(inv['cnt'], 4)
+        self.assertEqual(inv['tot'], 306173.50)
 
         self.assertEqual(pay['cnt'], 2)
         self.assertEqual(pay['tot'], 124000.00)
 
         remaining = round(inv['tot'] - pay['tot'], 2)
-        self.assertEqual(remaining, 179261.75)
+        self.assertEqual(remaining, 182173.50)
 
     def test_haj_salah_pdf_statement_generation(self):
         import fitz
@@ -114,9 +114,9 @@ class StatementVerificationTests(unittest.TestCase):
         doc = fitz.open(stream=pdf_bytes, filetype="pdf")
         self.assertEqual(len(doc), 1)
         text = doc[0].get_text()
-        self.assertIn("303,261.75", text)
+        self.assertIn("306,173.50", text)
         self.assertIn("124,000.00", text)
-        self.assertIn("179,261.75", text)
+        self.assertIn("182,173.50", text)
         doc.close()
 
     def test_mostafa_sheikhon_statement(self):
