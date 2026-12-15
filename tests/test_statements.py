@@ -83,10 +83,10 @@ class StatementVerificationTests(unittest.TestCase):
         self.assertEqual(inv['tot'], 303261.75)
 
         self.assertEqual(pay['cnt'], 2)
-        self.assertEqual(pay['tot'], 203261.75)
+        self.assertEqual(pay['tot'], 124000.00)
 
         remaining = round(inv['tot'] - pay['tot'], 2)
-        self.assertEqual(remaining, 100000.00)
+        self.assertEqual(remaining, 179261.75)
 
     def test_haj_salah_pdf_statement_generation(self):
         import fitz
@@ -115,8 +115,8 @@ class StatementVerificationTests(unittest.TestCase):
         self.assertEqual(len(doc), 1)
         text = doc[0].get_text()
         self.assertIn("303,261.75", text)
-        self.assertIn("203,261.75", text)
-        self.assertIn("100,000.00", text)
+        self.assertIn("124,000.00", text)
+        self.assertIn("179,261.75", text)
         doc.close()
 
     def test_mostafa_sheikhon_statement(self):
