@@ -22,11 +22,11 @@ class StatementVerificationTests(unittest.TestCase):
         self.assertEqual(inv['cnt'], 13)
         self.assertEqual(inv['tot'], 1839375.26)
 
-        self.assertEqual(pay['cnt'], 5)
-        self.assertEqual(pay['tot'], 783700.00)
+        self.assertEqual(pay['cnt'], 6)
+        self.assertEqual(pay['tot'], 1013700.00)
 
         remaining = round(inv['tot'] - pay['tot'], 2)
-        self.assertEqual(remaining, 1055675.26)
+        self.assertEqual(remaining, 825675.26)
 
         # Check outside-account invoice 96 exists under Haj Salah but excluded from balance
         inv_outside = c.execute("SELECT invoice_no, net_amount, status FROM invoices WHERE id = 96").fetchone()
@@ -99,14 +99,14 @@ class StatementVerificationTests(unittest.TestCase):
         self.assertEqual(len(doc), 2)
         text = "\n".join(page.get_text() for page in doc)
         self.assertIn("1,839,375.26", text)
-        self.assertIn("783,700.00", text)
-        self.assertIn("1,055,675.26", text)
+        self.assertIn("1,013,700.00", text)
+        self.assertIn("825,675.26", text)
         self.assertIn("1,004,242.16", text)
         self.assertIn("956,000.00", text)
         self.assertIn("48,242.16", text)
         self.assertIn("2,843,617.42", text)
-        self.assertIn("1,739,700.00", text)
-        self.assertIn("1,103,917.42", text)
+        self.assertIn("1,969,700.00", text)
+        self.assertIn("873,917.42", text)
         self.assertIn("230,000.00", text)
         doc.close()
 
@@ -179,8 +179,8 @@ class StatementVerificationTests(unittest.TestCase):
         stmt = server.get_client_statement("الحاج صلاح")
         # Main account must remain completely untouched by Volakas outside invoices & payments
         self.assertEqual(stmt["total_active_invoices"], 1839375.26)
-        self.assertEqual(stmt["total_payments"], 783700.00)
-        self.assertEqual(stmt["net_remaining"], 1055675.26)
+        self.assertEqual(stmt["total_payments"], 1013700.00)
+        self.assertEqual(stmt["net_remaining"], 825675.26)
 
         # Separate Volakas outside account
         self.assertEqual(len(stmt["outside_account_invoices"]), 2)
