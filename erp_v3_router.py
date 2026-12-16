@@ -1099,6 +1099,18 @@ def arabic_ai_assistant(body: AssistantQueryModel):
             "SELECT payment_date, amount_egp, notes FROM client_payments WHERE client_name=? AND COALESCE(is_outside,0)=1 ORDER BY payment_date ASC",
             (target,),
         ).fetchall()
+        if not out_invs and not out_pays:
+            m_inv = float(conn.execute("SELECT COALESCE(SUM(net_amount),0) FROM invoices WHERE client_name=? AND (status IS NULL OR status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب'))", (target,)).fetchone()[0] or 0)
+            m_pay = float(conn.execute("SELECT COALESCE(SUM(amount_egp),0) FROM client_payments WHERE client_name=? AND COALESCE(is_outside,0)=0", (target,)).fetchone()[0] or 0)
+            m_rem = round(m_inv - m_pay, 2)
+            conn.close()
+            ans = (
+                f"تم دمج فواتير الفولاكوس ضمن الحساب الموحد لـ **{target}**:\n"
+                f"• إجمالي كل الفواتير: {m_inv:,.2f} ج.م\n"
+                f"• إجمالي كل الواصل: {m_pay:,.2f} ج.م\n"
+                f"• صافي المتبقي الإجمالي: **{m_rem:,.2f} ج.م**"
+            )
+            return {"intent": "volakas_unified", "answer": ans, "action_url": f"/api/clients/{urllib.parse.quote(target)}/statement/pdf", "data": {"client": target, "total_invoices": m_inv, "total_payments": m_pay, "remaining": m_rem}}
         conn.close()
         tot_i = round(sum(float(r["net_amount"] or 0) for r in out_invs), 2)
         tot_p = round(sum(float(r["amount_egp"] or 0) for r in out_pays), 2)

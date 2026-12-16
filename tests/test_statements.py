@@ -19,42 +19,35 @@ class StatementVerificationTests(unittest.TestCase):
         inv = c.execute("SELECT COUNT(*) cnt, ROUND(SUM(net_amount), 2) tot FROM invoices WHERE client_name = 'الحاج صلاح' AND status NOT IN ('متقفلة (أرشيف قديم)', 'خارج الحساب')").fetchone()
         pay = c.execute("SELECT COUNT(*) cnt, ROUND(SUM(amount_egp), 2) tot FROM client_payments WHERE client_name = 'الحاج صلاح' AND COALESCE(is_outside, 0) = 0").fetchone()
 
-        self.assertEqual(inv['cnt'], 13)
-        self.assertEqual(inv['tot'], 1839375.26)
+        self.assertEqual(inv['cnt'], 15)
+        self.assertEqual(inv['tot'], 2843617.42)
 
-        self.assertEqual(pay['cnt'], 6)
-        self.assertEqual(pay['tot'], 1013700.00)
+        self.assertEqual(pay['cnt'], 9)
+        self.assertEqual(pay['tot'], 1969700.00)
 
         remaining = round(inv['tot'] - pay['tot'], 2)
-        self.assertEqual(remaining, 825675.26)
+        self.assertEqual(remaining, 873917.42)
 
-        # Check outside-account invoice 96 exists under Haj Salah but excluded from balance
-        inv_outside = c.execute("SELECT invoice_no, net_amount, status FROM invoices WHERE id = 96").fetchone()
-        self.assertEqual(inv_outside['invoice_no'], 'فاتورة 24 / 11')
-        self.assertEqual(inv_outside['status'], 'خارج الحساب')
-        self.assertEqual(inv_outside['net_amount'], 368020.50)
+        # Check Volakas invoices 96 and 105 are unified into main account
+        inv_v1 = c.execute("SELECT invoice_no, net_amount, status FROM invoices WHERE id = 96").fetchone()
+        self.assertEqual(inv_v1['invoice_no'], 'فاتورة 24 / 11')
+        self.assertEqual(inv_v1['status'], 'معتمدة')
+        self.assertEqual(inv_v1['net_amount'], 368020.50)
 
-        # Check new invoice 98 (فاتورة 22 / 11)
-        inv_new = c.execute("SELECT invoice_no, net_amount, status FROM invoices WHERE id = 98").fetchone()
-        self.assertEqual(inv_new['invoice_no'], 'فاتورة 22 / 11')
-        self.assertEqual(inv_new['net_amount'], 110223.40)
-
-        # Check the 4 payments in chronological order
+        # Check all 9 payments match exact ledger dates & amounts
         rows = c.execute("SELECT payment_date, amount_egp FROM client_payments WHERE client_name = 'الحاج صلاح' AND COALESCE(is_outside, 0) = 0 ORDER BY payment_date ASC, id ASC").fetchall()
-        self.assertEqual(rows[0]['payment_date'], '2026-10-15')
-        self.assertEqual(rows[0]['amount_egp'], 156000.0)
-
-        self.assertEqual(rows[1]['payment_date'], '2026-10-17')
-        self.assertEqual(rows[1]['amount_egp'], 5200.0)
-
-        self.assertEqual(rows[2]['payment_date'], '2026-10-20')
-        self.assertEqual(rows[2]['amount_egp'], 132500.0)
-
-        self.assertEqual(rows[3]['payment_date'], '2026-11-09')
-        self.assertEqual(rows[3]['amount_egp'], 260000.0)
-
-        self.assertEqual(rows[4]['payment_date'], '2026-12-10')
-        self.assertEqual(rows[4]['amount_egp'], 230000.0)
+        expected_pays = [
+            ('2026-10-12', 156000.0),
+            ('2026-10-17', 5200.0),
+            ('2026-10-22', 132500.0),
+            ('2026-11-08', 260000.0),
+            ('2026-12-05', 508000.0),
+            ('2026-12-05', 453000.0),
+            ('2026-12-09', 23000.0),
+            ('2026-12-09', 207000.0),
+            ('2026-12-15', 225000.0),
+        ]
+        self.assertEqual([(r['payment_date'], r['amount_egp']) for r in rows], expected_pays)
 
     def test_sadeeq_gaafar_statement(self):
         c = self.conn.cursor()
@@ -98,16 +91,11 @@ class StatementVerificationTests(unittest.TestCase):
         doc = fitz.open(stream=pdf_bytes, filetype="pdf")
         self.assertEqual(len(doc), 2)
         text = "\n".join(page.get_text() for page in doc)
-        self.assertIn("1,839,375.26", text)
-        self.assertIn("1,013,700.00", text)
-        self.assertIn("825,675.26", text)
-        self.assertIn("1,004,242.16", text)
-        self.assertIn("956,000.00", text)
-        self.assertIn("48,242.16", text)
         self.assertIn("2,843,617.42", text)
         self.assertIn("1,969,700.00", text)
         self.assertIn("873,917.42", text)
-        self.assertIn("230,000.00", text)
+        self.assertIn("508,000.00", text)
+        self.assertIn("453,000.00", text)
         doc.close()
 
     def test_eissa_pdf_statement_generation(self):
@@ -172,32 +160,18 @@ class StatementVerificationTests(unittest.TestCase):
 
 
     def test_haj_salah_volakas_outside_account(self):
-        import pymupdf
         import server
-        from statement_pdf_generator import generate_outside_account_statement_pdf
 
         stmt = server.get_client_statement("الحاج صلاح")
-        # Main account must remain completely untouched by Volakas outside invoices & payments
-        self.assertEqual(stmt["total_active_invoices"], 1839375.26)
-        self.assertEqual(stmt["total_payments"], 1013700.00)
-        self.assertEqual(stmt["net_remaining"], 825675.26)
-
-        # Separate Volakas outside account
-        self.assertEqual(len(stmt["outside_account_invoices"]), 2)
-        self.assertEqual(stmt["outside_total_invoices"], 1004242.16)
-        self.assertEqual(len(stmt["outside_account_payments"]), 3)
-        self.assertEqual(stmt["outside_total_payments"], 956000.00)
-        self.assertEqual(stmt["outside_net_remaining"], 48242.16)
-
-        pdf_bytes = generate_outside_account_statement_pdf("الحاج صلاح", conn=self.conn)
-        self.assertGreater(len(pdf_bytes), 5000)
-        doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
-        self.assertEqual(len(doc), 1)
-        txt = doc[0].get_text()
-        self.assertIn("1,004,242.16", txt)
-        self.assertIn("956,000.00", txt)
-        self.assertIn("48,242.16", txt)
-        doc.close()
+        # All Haj Salah invoices (including Volakas) and 9 payments are unified into main account
+        self.assertEqual(stmt["total_active_invoices"], 2843617.42)
+        self.assertEqual(stmt["total_payments"], 1969700.00)
+        self.assertEqual(stmt["net_remaining"], 873917.42)
+        self.assertEqual(len(stmt["outside_account_invoices"]), 0)
+        self.assertEqual(len(stmt["outside_account_payments"]), 0)
+        self.assertEqual(stmt["outside_total_invoices"], 0)
+        self.assertEqual(stmt["outside_total_payments"], 0)
+        self.assertEqual(stmt["outside_net_remaining"], 0)
 
 if __name__ == "__main__":
     unittest.main()

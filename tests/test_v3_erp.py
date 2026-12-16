@@ -115,8 +115,8 @@ class ErpV3EnterpriseTests(unittest.TestCase):
             headers=self.admin_hdr,
         )
         self.assertEqual(r_vol.status_code, 200)
-        self.assertIn("48,242.16", r_vol.json()["answer"])
-        self.assertIn("outside-statement/pdf", r_vol.json()["action_url"])
+        self.assertIn("873,917.42", r_vol.json()["answer"])
+        self.assertIn("statement/pdf", r_vol.json()["action_url"])
 
         # Anomalies scan
         r_an = self.client.get("/api/ai/anomalies", headers=self.admin_hdr)

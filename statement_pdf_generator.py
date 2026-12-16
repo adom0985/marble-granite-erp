@@ -762,6 +762,184 @@ def generate_client_statement_pdf(client_name: str, output_path: str = None, con
         p1.insert_htmlbox(rect, p1_html)
         p2 = doc.new_page(width=842, height=595)
         p2.insert_htmlbox(rect, p2_html)
+    elif len(inv_rows) + len(pay_rows) > 16:
+        # Clean spacious 2-page layout for unified accounts with many invoices & payments
+        sp1_html = f"""
+        <!DOCTYPE html>
+        <html lang="ar">
+        <head>
+        <meta charset="utf-8">
+        <style>
+            body {{ font-family: 'Segoe UI', Tahoma, Arial, sans-serif; margin: 0; padding: 0; color: #0f172a; line-height: 1.24; }}
+            table {{ width: 100%; border-collapse: collapse; }}
+            .brand-banner {{ background-color: #0f2942; color: #ffffff; border-bottom: 3px solid #c8943a; margin-bottom: 8px; }}
+            .brand-banner td {{ padding: 8px 12px; vertical-align: middle; }}
+            .brand-title {{ font-size: 15.5px; font-weight: 900; color: #ffffff; text-align: left; direction: rtl; }}
+            .brand-sub {{ font-size: 9.2px; color: #e8c47a; font-weight: 700; margin-top: 2px; text-align: left; direction: rtl; }}
+            .status-pill {{ background-color: #065f46; color: #ecfdf5; border: 1px solid #34d399; padding: 2px 7px; font-size: 9px; font-weight: 900; display: inline; }}
+            .meta-pill {{ color: #e2e8f0; font-size: 9.5px; font-weight: 700; text-align: left; direction: rtl; }}
+            .kpi-strip {{ margin-bottom: 9px; border-spacing: 6px 0; border-collapse: separate; }}
+            .kpi-box {{ border: 1px solid #cbd5e1; padding: 6px 10px; text-align: center; width: 33.33%; }}
+            .kpi-box-debit {{ background-color: #f0f6fc; border-top: 3px solid #0f2942; }}
+            .kpi-box-credit {{ background-color: #ecfdf5; border-top: 3px solid #047857; }}
+            .kpi-box-rem {{ background-color: #fef2f2; border-top: 3px solid #b91c1c; }}
+            .kpi-box-lbl {{ font-size: 9px; font-weight: 800; color: #475569; margin-bottom: 2px; direction: rtl; }}
+            .kpi-box-val {{ font-size: 14px; font-weight: 900; direction: rtl; }}
+            .data-table {{ border: 1px solid #94a3b8; }}
+            .sec-hdr-navy {{ background-color: #0f2942; color: #ffffff; padding: 5px 10px; font-size: 10.5px; font-weight: 900; text-align: left; direction: rtl; border-bottom: 2px solid #c8943a; }}
+            .col-th {{ background-color: #1e3a5f; color: #ffffff; font-size: 9px; font-weight: 800; padding: 4.5px 5px; border: 1px solid #33537a; text-align: center; direction: rtl; }}
+            .data-table tbody td {{ font-size: 9.1px; padding: 3.3px 5px; border: 1px solid #cbd5e1; text-align: center; vertical-align: middle; direction: rtl; }}
+            .tot-row-navy {{ background-color: #e6eff8; font-weight: 900; color: #0f2942; border-top: 2px solid #0f2942; }}
+        </style>
+        </head>
+        <body>
+            <table class="brand-banner">
+                <tr>
+                    <td style="text-align:left; width:40%;">
+                        <div class="meta-pill">
+                            <span class="status-pill">صفحة 1 من 2</span> &nbsp;|&nbsp; المسؤول: أحمد جلال &nbsp;|&nbsp; {today_str}
+                        </div>
+                    </td>
+                    <td style="text-align:left; direction:rtl; width:60%;">
+                        <div class="brand-title">{_esc(header_role)}: {_esc(client_name)}</div>
+                        <div class="brand-sub">القرش للرخام والجرانيت • بيان مالي موحد ومحدث تلقائياً من المنظومة{phone_part}</div>
+                    </td>
+                </tr>
+            </table>
+            <table class="kpi-strip">
+                <tr>
+                    <td class="kpi-box kpi-box-rem">
+                        <div class="kpi-box-lbl">{_esc(rem_label)}</div>
+                        <div class="kpi-box-val" style="color:#b91c1c;">‎{net_remaining:,.2f}‎ ج</div>
+                    </td>
+                    <td class="kpi-box kpi-box-credit">
+                        <div class="kpi-box-lbl">إجمالي المبالغ المسددة / الواصل ‏({len(pay_rows)} دفعات)‏</div>
+                        <div class="kpi-box-val" style="color:#047857;">‎{total_paid_amt:,.2f}‎ ج</div>
+                    </td>
+                    <td class="kpi-box kpi-box-debit">
+                        <div class="kpi-box-lbl">{_esc(debit_label)} ‏({inv_count} فاتورة)‏</div>
+                        <div class="kpi-box-val" style="color:#0f2942;">‎{total_invoices_amt:,.2f}‎ ج</div>
+                    </td>
+                </tr>
+            </table>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th colspan="7" class="sec-hdr-navy">سجل الفواتير المعتمدة الصادرة ‏({inv_count} فاتورة)‏</th>
+                    </tr>
+                    <tr>
+                        <th class="col-th">ملاحظات وبيان الصنف</th>
+                        <th class="col-th">المبلغ المستحق ‏(ج)‏</th>
+                        <th class="col-th">المسطح ‏(م²)‏</th>
+                        <th class="col-th">القطع</th>
+                        <th class="col-th">رقم وبيان الفاتورة</th>
+                        <th class="col-th">التاريخ</th>
+                        <th class="col-th">م</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {inv_rows_html}
+                    <tr class="tot-row-navy">
+                        <td style="text-align:left; direction:rtl; padding-right:8px; font-size:9px;">إجمالي المسطح {total_area:,.3f} م² ‏({total_pcs:,.0f} قطعة/طاولة)‏</td>
+                        <td style="font-size:11px;">{total_invoices_amt:,.2f}</td>
+                        <td>{total_area:,.3f}</td>
+                        <td>{total_pcs:,.0f}</td>
+                        <td colspan="3" style="text-align:left; direction:rtl; padding-right:8px;">إجمالي الفواتير المعتمدة</td>
+                    </tr>
+                </tbody>
+            </table>
+        </body>
+        </html>
+        """
+
+        sp2_html = f"""
+        <!DOCTYPE html>
+        <html lang="ar">
+        <head>
+        <meta charset="utf-8">
+        <style>
+            body {{ font-family: 'Segoe UI', Tahoma, Arial, sans-serif; margin: 0; padding: 0; color: #0f172a; line-height: 1.28; }}
+            table {{ width: 100%; border-collapse: collapse; }}
+            .brand-banner {{ background-color: #0f2942; color: #ffffff; border-bottom: 3px solid #c8943a; margin-bottom: 12px; }}
+            .brand-banner td {{ padding: 8px 12px; vertical-align: middle; }}
+            .brand-title {{ font-size: 14.5px; font-weight: 900; color: #ffffff; text-align: left; direction: rtl; }}
+            .brand-sub {{ font-size: 9px; color: #e8c47a; font-weight: 700; margin-top: 2px; text-align: left; direction: rtl; }}
+            .status-pill {{ background-color: #065f46; color: #ecfdf5; border: 1px solid #34d399; padding: 2px 7px; font-size: 9px; font-weight: 900; display: inline; }}
+            .meta-pill {{ color: #e2e8f0; font-size: 9.5px; font-weight: 700; text-align: left; direction: rtl; }}
+            .data-table {{ border: 1px solid #94a3b8; margin-bottom: 14px; }}
+            .sec-hdr-green {{ background-color: #065f46; color: #ffffff; padding: 6px 10px; font-size: 11px; font-weight: 900; text-align: left; direction: rtl; border-bottom: 2px solid #34d399; }}
+            .col-th {{ background-color: #1e3a5f; color: #ffffff; font-size: 9.5px; font-weight: 800; padding: 5px 6px; border: 1px solid #33537a; text-align: center; direction: rtl; }}
+            .data-table tbody td {{ font-size: 9.5px; padding: 5px 7px; border: 1px solid #cbd5e1; text-align: center; vertical-align: middle; direction: rtl; }}
+            .tot-row-green {{ background-color: #dcfce7; font-weight: 900; color: #065f46; border-top: 2px solid #047857; }}
+            .summary-card {{ border: 1.5px solid #0f2942; width: 62%; margin: 0 auto; }}
+            .sum-hdr {{ background-color: #0f2942; color: #ffffff; padding: 6px 10px; font-size: 11px; font-weight: 900; text-align: center; border-bottom: 2px solid #c8943a; direction: rtl; }}
+            .sum-lbl {{ background-color: #f8fafc; color: #334155; font-weight: 800; border-bottom: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; direction: rtl; font-size: 10.5px; width: 58%; }}
+            .sum-val {{ background-color: #ffffff; color: #0f2942; font-weight: 900; border-bottom: 1px solid #cbd5e1; padding: 6px 10px; text-align: center; direction: rtl; font-size: 12px; width: 42%; }}
+            .sum-final-lbl {{ background-color: #fbf3df; color: #0f2942; font-weight: 900; font-size: 11.5px; padding: 8px 10px; text-align: left; direction: rtl; border-top: 1.5px solid #c8943a; }}
+            .sum-final-val {{ background-color: #fbf3df; color: #b91c1c; font-weight: 900; font-size: 14px; padding: 8px 10px; text-align: center; direction: rtl; border-top: 1.5px solid #c8943a; }}
+        </style>
+        </head>
+        <body>
+            <table class="brand-banner">
+                <tr>
+                    <td style="text-align:left; width:38%;">
+                        <div class="meta-pill">
+                            <span class="status-pill">صفحة 2 من 2</span> &nbsp;|&nbsp; المسؤول: أحمد جلال &nbsp;|&nbsp; {today_str}
+                        </div>
+                    </td>
+                    <td style="text-align:left; direction:rtl; width:62%;">
+                        <div class="brand-title">سجل الواصل وخلاصة الحساب الموحد — {_esc(client_name)}</div>
+                        <div class="brand-sub">القرش للرخام والجرانيت • كافة الدفعات الواصلة بالتواريخ وصافي الرصيد المستحق</div>
+                    </td>
+                </tr>
+            </table>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th colspan="5" class="sec-hdr-green">سجل الدفعات النقدية المسددة ‏(الواصل)‏ — ‏({len(pay_rows)} دفعات)‏</th>
+                    </tr>
+                    <tr>
+                        <th class="col-th">ملاحظات الدفعة والمستلم</th>
+                        <th class="col-th">طريقة السداد</th>
+                        <th class="col-th">المبلغ ‏(ج)‏</th>
+                        <th class="col-th">التاريخ</th>
+                        <th class="col-th">م</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {pay_rows_html}
+                    <tr class="tot-row-green">
+                        <td colspan="2" style="text-align:left; direction:rtl; padding-right:10px; font-size:10.5px;">إجمالي الواصل من {_esc(client_name)} ‏({len(pay_rows)} دفعات)‏</td>
+                        <td style="font-size:12px;">‎{total_paid_amt:,.2f}‎ ج</td>
+                        <td colspan="2" style="font-size:10.5px;">إجمالي الواصل</td>
+                    </tr>
+                </tbody>
+            </table>
+            <table class="summary-card">
+                <tr><th colspan="2" class="sum-hdr">خلاصة الحساب المالي المعتمد — {_esc(client_name)}</th></tr>
+                <tr>
+                    <td class="sum-val">‎{total_invoices_amt:,.2f}‎ ج</td>
+                    <td class="sum-lbl">{_esc(debit_label)} ‏({inv_count} فاتورة)‏:</td>
+                </tr>
+                <tr>
+                    <td class="sum-val" style="color:#047857;">‎{total_paid_amt:,.2f}‎ ج</td>
+                    <td class="sum-lbl">إجمالي المبالغ المسددة ‏(الواصل — {len(pay_rows)} دفعات)‏:</td>
+                </tr>
+                <tr>
+                    <td class="sum-final-val">‎{net_remaining:,.2f}‎ ج</td>
+                    <td class="sum-final-lbl">{_esc(rem_label)}:</td>
+                </tr>
+            </table>
+        </body>
+        </html>
+        """
+
+        doc = pymupdf.open()
+        rect = pymupdf.Rect(16, 14, 826, 581)
+        p1 = doc.new_page(width=842, height=595)
+        p1.insert_htmlbox(rect, sp1_html)
+        p2 = doc.new_page(width=842, height=595)
+        p2.insert_htmlbox(rect, sp2_html)
     else:
         doc = pymupdf.open()
         page = doc.new_page(width=842, height=595)  # A4 Landscape
